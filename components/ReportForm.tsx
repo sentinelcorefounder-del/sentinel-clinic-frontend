@@ -563,7 +563,18 @@ export default function ReportForm({
             </button>
           ) : null}
 
-          {report?.id ? (
+          {report?.id && isEditable && hasClinicalRole ? (
+            <>
+              <a href={`${getReportPdfUrl(report.id, "clinician")}&preview=1`} target="_blank" rel="noreferrer"
+                className="rounded-lg border border-blue-600 bg-white px-5 py-3 font-semibold text-blue-700">
+                Preview saved clinician PDF
+              </a>
+              <a href={`${getReportPdfUrl(report.id, "patient")}&preview=1`} target="_blank" rel="noreferrer"
+                className="rounded-lg border border-blue-600 bg-white px-5 py-3 font-semibold text-blue-700">
+                Preview saved patient PDF
+              </a>
+            </>
+          ) : report?.id ? (
           <button
             type="button"
             onClick={() =>
