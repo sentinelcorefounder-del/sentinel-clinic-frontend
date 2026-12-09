@@ -27,3 +27,10 @@ export async function fetchOpsOcularReport(encounterId: string | number) {
 export async function reviewOpsOcularReport(encounterId: string | number, decision: "approve" | "return", note: string) {
   return json(await fetch(`${API_BASE}/api/encounters/${encounterId}/ocular-assessment/ops-review/`, { method: "POST", credentials: "include", headers: await headers(), body: JSON.stringify({ decision, note }) }), "Unable to complete Ops review.");
 }
+
+export async function decideOpsOcularAmendment(encounterId: string | number, amendmentId: number, versionId: number, decision: "approved" | "rejected", reason: string) {
+  return json(await fetch(`${API_BASE}/api/ops/clinical-reports/ocular/${encounterId}/amendment-decision/`, {
+    method: "POST", credentials: "include", headers: await headers(),
+    body: JSON.stringify({ amendment_request_id: amendmentId, expected_version: versionId, decision, reason }),
+  }), "Unable to record the clinical amendment decision.");
+}
