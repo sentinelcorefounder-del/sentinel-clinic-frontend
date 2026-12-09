@@ -94,6 +94,7 @@ export type Encounter = {
   created_at?: string;
   updated_at?: string;
   ocular_assessment?: OcularDiagnosticAssessment | null;
+  diabetic_findings_catalogue?: FindingsCatalogue | null;
 };
 
 export type StructuredFindings = Record<string, Record<string, string>>;

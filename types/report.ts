@@ -1,3 +1,5 @@
+import type { StructuredFindings } from "@/types/encounter";
+
 export type ReportFormat =
   | "clinician"
   | "patient"
@@ -89,6 +91,7 @@ export type StructuredReport = {
   selected_fundus_upload_ids?: number[];
   selected_ocular_investigation_ids?: number[];
   attachment_captions?: Record<string, string>;
+  structured_findings?: StructuredFindings;
 
   distribution_status?:
     | "not_ready"

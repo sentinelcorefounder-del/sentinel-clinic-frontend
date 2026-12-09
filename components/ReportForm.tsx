@@ -1,6 +1,7 @@
 "use client";
 
 import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
+import StructuredFindingsFields from "@/components/StructuredFindingsFields";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,7 @@ import {
 } from "@/lib/api";
 import { getMe, type CurrentUser } from "@/lib/auth";
 import type { StructuredReport } from "@/types/report";
-import type { OcularInvestigation } from "@/types/encounter";
+import type { FindingsCatalogue, OcularInvestigation, StructuredFindings } from "@/types/encounter";
 import type { ImageUpload } from "@/types/upload";
 
 type Props = {
@@ -29,6 +30,7 @@ type Props = {
     right_corrected_pinhole_va?: string;
     poor_va_flag?: boolean;
     poor_va_reason?: string;
+    diabetic_findings_catalogue?: FindingsCatalogue | null;
   } | null;
   onReportSaved?: () => Promise<void> | void;
   programme?: string;
@@ -82,6 +84,7 @@ function blankForm(encounterId: number, patientId: number, encounter?: Props["en
     selected_fundus_upload_ids: [] as number[],
     selected_ocular_investigation_ids: [] as number[],
     attachment_captions: {} as Record<string, string>,
+    structured_findings: {} as StructuredFindings,
   };
 }
 
@@ -163,6 +166,7 @@ export default function ReportForm({
         selected_ocular_investigation_ids:
           existingReport.selected_ocular_investigation_ids || [],
         attachment_captions: existingReport.attachment_captions || {},
+        structured_findings: existingReport.structured_findings || {},
       });
 
       setSignature({
@@ -441,6 +445,14 @@ export default function ReportForm({
             disabled={!isEditable}
           />
         </label>
+        {encounter?.diabetic_findings_catalogue && <StructuredFindingsFields
+          catalogue={encounter.diabetic_findings_catalogue} findings={formData.structured_findings}
+          disabled={!isEditable || loading} insertLabel="Insert selected findings into the clinical summary"
+          onChange={(structured_findings) => setFormData((current) => ({ ...current, structured_findings }))}
+          onInsertSummary={(wording) => setFormData((current) => ({
+            ...current, final_clinical_summary: appendClinicalWording(current.final_clinical_summary, wording),
+            clinical_summary_overridden: true,
+          }))} />}
         <ClinicalWordingPicker pathway="diabetic" kind="management" disabled={!isEditable} onInsert={(wording) =>
           setFormData((current) => ({ ...current, recommendation: appendClinicalWording(current.recommendation, wording) }))
         } />

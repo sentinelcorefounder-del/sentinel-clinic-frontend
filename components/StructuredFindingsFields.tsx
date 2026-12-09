@@ -1,11 +1,12 @@
 import type { FindingsCatalogue, StructuredFindings } from "@/types/encounter";
 
-export default function StructuredFindingsFields({ catalogue, findings, disabled, onChange, onInsertSummary }: {
+export default function StructuredFindingsFields({ catalogue, findings, disabled, onChange, onInsertSummary, insertLabel = "Insert selected findings into the impression" }: {
   catalogue: FindingsCatalogue;
   findings: StructuredFindings;
   disabled: boolean;
   onChange: (findings: StructuredFindings) => void;
   onInsertSummary: (wording: string) => void;
+  insertLabel?: string;
 }) {
   function selectFinding(scope: string, category: string, code: string) {
     const selections = { ...findings[scope] };
@@ -49,7 +50,7 @@ export default function StructuredFindingsFields({ catalogue, findings, disabled
     </div>
     <button type="button" disabled={disabled || !wording} onClick={() => onInsertSummary(wording)}
       className="mt-3 rounded border px-2 py-1 text-sm disabled:opacity-50">
-      Insert selected findings into the impression
+      {insertLabel}
     </button>
   </details>;
 }

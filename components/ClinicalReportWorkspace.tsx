@@ -115,6 +115,7 @@ export default function ClinicalReportWorkspace({
               right_corrected_pinhole_va: typeof encounter.right_corrected_pinhole_va === "string" ? encounter.right_corrected_pinhole_va : undefined,
               poor_va_flag: typeof encounter.poor_va_flag === "boolean" ? encounter.poor_va_flag : undefined,
               poor_va_reason: typeof encounter.poor_va_reason === "string" ? encounter.poor_va_reason : undefined,
+              diabetic_findings_catalogue: encounter.diabetic_findings_catalogue,
             }}
             existingReport={diabeticReport}
             onReportSaved={onReportSaved}
