@@ -1400,6 +1400,8 @@ export type RecallQueueItem = {
   recall_due_date: string;
   recall_status: string;
   recall_note: string;
+  follow_up_reference?: string | null;
+  follow_up_recorded?: boolean;
 };
 
 export async function fetchRecallQueue(
@@ -1431,7 +1433,8 @@ export async function runRecallAction(
     | "completed"
     | "deferred"
     | "send_email",
-  note = ""
+  note = "",
+  followUpReference?: string
 ) {
   const res = await fetch(
     `${API_URL}/reports/recalls/${reportId}/action/`,
@@ -1439,7 +1442,7 @@ export async function runRecallAction(
       method: "POST",
       credentials: "include",
       headers: await getCsrfHeaders(true),
-      body: JSON.stringify({ action, note }),
+      body: JSON.stringify({ action, note, follow_up_reference: followUpReference }),
     }
   );
   const data = await res.json().catch(() => ({}));

@@ -51,8 +51,10 @@ export default function OpsRecallsPage() {
   }),[items]);
 
   async function act(item:RecallQueueItem,action:"contacted"|"booked"|"completed"|"deferred"|"send_email"){
+    const followUpReference = action === "completed" ? window.prompt("Enter the later completed assessment reference:")?.trim() : undefined;
+    if (action === "completed" && !followUpReference) return;
     const note=window.prompt("Optional note:",item.recall_note||"")||"";
-    try { setBusyId(item.id); setError(""); setMessage(""); await runRecallAction(item.id,action,note); setMessage(`${item.patient_name}: recall ${action.replaceAll("_"," ")}.`); await load(); }
+    try { setBusyId(item.id); setError(""); setMessage(""); await runRecallAction(item.id,action,note,followUpReference); setMessage(`${item.patient_name}: recall ${action.replaceAll("_"," ")}.`); await load(); }
     catch(err){ setError(err instanceof Error ? err.message : "Recall action failed."); }
     finally { setBusyId(null); }
   }
@@ -85,10 +87,10 @@ export default function OpsRecallsPage() {
           <td className="p-3"><p>{item.clinic_name||"—"}</p><p className="mt-1 text-xs text-slate-500">{item.patient_email||"No email recorded"}</p></td>
           <td className="p-3">{formatDate(item.recall_due_date)}</td>
           <td className="p-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusClass(item.recall_status)}`}>{pretty(item.recall_status)}</span>{item.recall_note?<p className="mt-2 max-w-xs text-xs text-slate-500">{item.recall_note}</p>:null}</td>
-          <td className="p-3"><div className="flex min-w-[330px] flex-wrap gap-2">
+          <td className="p-3">{item.follow_up_recorded ? <p className="text-xs font-semibold">{item.follow_up_reference ? `Follow-up ${item.follow_up_reference}` : "Follow-up recorded"}</p> : <div className="flex min-w-[330px] flex-wrap gap-2">
             <button disabled={busyId===item.id||!item.patient_email} title={!item.patient_email?"No patient email recorded":""} onClick={()=>act(item,"send_email")} className="rounded bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Email</button>
             {([['contacted','Contacted'],['booked','Booked'],['completed','Completed'],['deferred','Deferred']] as const).map(([action,label])=><button key={action} disabled={busyId===item.id} onClick={()=>act(item,action)} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-40">{label}</button>)}
-          </div></td>
+          </div>}</td>
         </tr>)}</tbody>
       </table>}
     </section>
