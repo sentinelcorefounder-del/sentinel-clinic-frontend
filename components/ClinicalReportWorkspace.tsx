@@ -151,6 +151,7 @@ export default function ClinicalReportWorkspace({
           investigations={ocularInvestigations}
           canEdit={canEdit}
           combined={encounter.service_package === "combined_diabetic_eye_health"}
+          onWorkflowChanged={onReportSaved}
         />
       ) : null}
 

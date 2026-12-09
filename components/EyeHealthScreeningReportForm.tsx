@@ -56,7 +56,7 @@ function Select({label,value,items,disabled,onChange}:{label:string;value:string
   return <label className="block text-sm font-medium">{label}<select disabled={disabled} value={value} onChange={(e)=>onChange(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Not recorded</option>{items.map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>;
 }
 
-export default function EyeHealthScreeningReportForm({encounterId,uploads,investigations,canEdit,combined}:{encounterId:number;uploads:ImageUpload[];investigations:OcularInvestigation[];canEdit:boolean;combined:boolean}) {
+export default function EyeHealthScreeningReportForm({encounterId,uploads,investigations,canEdit,combined,onWorkflowChanged}:{encounterId:number;uploads:ImageUpload[];investigations:OcularInvestigation[];canEdit:boolean;combined:boolean;onWorkflowChanged?:()=>Promise<void>|void}) {
   const [report,setReport]=useState<EyeHealthScreeningReport|null>(null);
   const [form,setForm]=useState(blank); const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [error,setError]=useState(""); const [signoff,setSignoff]=useState(false);
   useEffect(()=>{void fetchEyeHealthReport(encounterId).then((value)=>{setReport(value);if(value)setForm({
@@ -88,8 +88,13 @@ export default function EyeHealthScreeningReportForm({encounterId,uploads,invest
       setReport(await fetchEyeHealthReport(encounterId));
     }catch(value){previewWindow?.close();setError(value instanceof Error?value.message:"Preview failed.");}finally{setBusy(false);}
   }
-  async function finalize(){if(!report||!signoff)return setError("Confirm clinician sign-off after reviewing the preview.");setBusy(true);try{const value=await finalizeEyeHealthReport(report.id,report.lock_version);setReport(value);setMessage(value.clean_pdf_ready ? "Report finalized. Assessment completed, payment captured and clean downloads are ready." : "Report finalized. Final release is waiting on the applicable funding or release control.");}catch(value){setError(value instanceof Error?value.message:"Finalization failed.");}finally{setBusy(false);}}
-  async function startCorrection(){const reason=window.prompt("Enter the required clinical correction reason:","")?.trim();if(!report||!reason)return;setBusy(true);try{setReport(await startEyeHealthReportCorrection(report.id,reason));setSignoff(false);setMessage("Correction draft opened. The prior finalized version remains immutable.");}catch(value){setError(value instanceof Error?value.message:"Correction could not be started.");}finally{setBusy(false);}}
+  function refreshPortfolio() {
+    void Promise.resolve(onWorkflowChanged?.()).catch(() => {
+      setError("The report was saved. Reload to refresh portfolio status.");
+    });
+  }
+  async function finalize(){if(!report||!signoff)return setError("Confirm clinician sign-off after reviewing the preview.");setBusy(true);try{const value=await finalizeEyeHealthReport(report.id,report.lock_version);setReport(value);refreshPortfolio();setMessage(value.clean_pdf_ready ? "Report finalized. Signed PDFs are ready." : "Report finalized. Final release is waiting on the applicable funding or release control.");}catch(value){setError(value instanceof Error?value.message:"Finalization failed.");}finally{setBusy(false);}}
+  async function startCorrection(){const reason=window.prompt("Enter the required clinical correction reason:","")?.trim();if(!report||!reason)return;setBusy(true);try{setReport(await startEyeHealthReportCorrection(report.id,reason));refreshPortfolio();setSignoff(false);setMessage("Correction draft opened. The prior finalized version remains immutable.");}catch(value){setError(value instanceof Error?value.message:"Correction could not be started.");}finally{setBusy(false);}}
   const supportingInvestigations = investigations
     .filter((item) => ["visual_field", "oct", "other"].includes(item.investigation_type))
     .sort((a, b) => eyeDisplayOrder(a.laterality) - eyeDisplayOrder(b.laterality));
