@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import OcularDraftConflict from "@/components/OcularDraftConflict";
+import { useOcularDraft } from "@/lib/use-ocular-draft";
 
 import { getOcularAssessmentPdfUrl, updateOcularAssessment } from "@/lib/api";
 import type { OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
@@ -45,7 +47,7 @@ export default function OcularAssessmentForm({
   ocularInvestigations = [],
   showReportControls = true,
 }: Props) {
-  const [form, setForm] = useState({ ...emptyAssessment, ...(initial || {}) });
+  const { form, setForm, patch, conflicts, acknowledge, resolveConflicts } = useOcularDraft({ ...emptyAssessment, ...(initial || {}) });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -56,6 +58,7 @@ export default function OcularAssessmentForm({
 
   async function save(markComplete = false) {
     try {
+      if (conflicts.length) return;
       setSaving(true);
       setError("");
       setMessage("");
@@ -65,10 +68,11 @@ export default function OcularAssessmentForm({
         );
       }
       const saved = await updateOcularAssessment(encounterId, {
-        ...form,
+        ...patch,
+        expected_updated_at: initial?.updated_at,
         mark_complete: markComplete,
       });
-      setForm((current) => ({ ...current, ...saved }));
+      acknowledge(patch);
       onSaved(saved);
       setMessage(markComplete ? "Ocular assessment completed." : "Ocular assessment saved.");
     } catch (err) {
@@ -86,6 +90,7 @@ export default function OcularAssessmentForm({
         sign-off and release are handled in the consolidated Clinical Report workspace.
       </p>
 
+      <OcularDraftConflict fields={conflicts} resolve={resolveConflicts} />
       {error ? <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
       {message ? <p className="mt-4 rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
 
@@ -232,12 +237,18 @@ export default function OcularAssessmentForm({
       ) : null}
 
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" disabled={saving} onClick={() => save(false)} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
+        <button type="button" disabled={saving || conflicts.length > 0} onClick={() => save(false)} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
           Save draft
         </button>
-        <button type="button" disabled={saving} onClick={() => save(true)} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+        <button type="button" disabled={saving || conflicts.length > 0} onClick={() => save(true)} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
           Complete ocular assessment
         </button>
+        {initial && ["draft", "returned_to_clinic"].includes(initial.report_status ?? "") && (
+          <a href={`${getOcularAssessmentPdfUrl(encounterId)}?preview=1&report_format=clinician`}
+            target="_blank" rel="noreferrer" className="self-center text-sm text-blue-700 underline">
+            Preview saved clinician draft before signing
+          </a>
+        )}
         {showReportControls && initial?.id ? (
           <button
             type="button"

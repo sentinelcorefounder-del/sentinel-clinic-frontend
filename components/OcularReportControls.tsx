@@ -4,7 +4,9 @@ import ClinicalWordingPicker, { appendClinicalWording } from "@/components/Clini
 
 import { eyeDisplayOrder } from "@/lib/laterality";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import OcularDraftConflict from "@/components/OcularDraftConflict";
+import { useOcularDraft } from "@/lib/use-ocular-draft";
 
 import { getOcularAssessmentPdfUrl, updateOcularAssessment } from "@/lib/api";
 import { ensureCsrf } from "@/lib/auth";
@@ -26,7 +28,7 @@ export default function OcularReportControls({
   fundusUploads = [],
   ocularInvestigations = [],
 }: Props) {
-  const [form, setForm] = useState({
+  const { form, setForm, patch, conflicts, acknowledge, resolveConflicts } = useOcularDraft({
     presenting_complaint: assessment?.presenting_complaint || "",
     ocular_history: assessment?.ocular_history || "",
     anterior_eye_findings: assessment?.anterior_eye_findings || "",
@@ -46,24 +48,6 @@ export default function OcularReportControls({
   const [error, setError] = useState("");
   const [editingCorrection, setEditingCorrection] = useState(false);
   const [correctionReason, setCorrectionReason] = useState("");
-
-  useEffect(() => {
-    setForm({
-      presenting_complaint: assessment?.presenting_complaint || "",
-      ocular_history: assessment?.ocular_history || "",
-      anterior_eye_findings: assessment?.anterior_eye_findings || "",
-      fundus_findings: assessment?.fundus_findings || "",
-      visual_field_summary: assessment?.visual_field_summary || "",
-      tonometry_summary: assessment?.tonometry_summary || "",
-      impression: assessment?.impression || "",
-      management_plan: assessment?.management_plan || "",
-      management_outcome: assessment?.management_outcome || "",
-      report_layout: assessment?.report_layout || "text_only",
-      selected_fundus_upload_ids: assessment?.selected_fundus_upload_ids || [],
-      selected_ocular_investigation_ids: assessment?.selected_ocular_investigation_ids || [],
-      attachment_captions: assessment?.attachment_captions || {},
-    });
-  }, [assessment]);
 
   if (!assessment) {
     return (
@@ -102,10 +86,12 @@ export default function OcularReportControls({
 
   async function save() {
     try {
+      if (conflicts.length) return;
       setSaving(true);
       setError("");
       setMessage("");
-      const saved = await updateOcularAssessment(encounterId, form);
+      const saved = await updateOcularAssessment(encounterId, { ...patch, expected_updated_at: assessment?.updated_at });
+      acknowledge(patch);
       onSaved(saved);
       setMessage("Comprehensive ocular report saved.");
     } catch (value) {
@@ -272,7 +258,7 @@ export default function OcularReportControls({
             </button>
           </div>
         )}
-        <button type="button" disabled={saving || reportLocked || unavailableAttachments} onClick={() => void save()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
+        <button type="button" disabled={saving || reportLocked || unavailableAttachments || conflicts.length > 0} onClick={() => void save()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
           {saving ? "Saving..." : "Save report"}
         </button>
         {(["patient", "clinician"] as const).map((audience) => (
@@ -308,6 +294,7 @@ export default function OcularReportControls({
           </div>
         </div>
       )}
+      <OcularDraftConflict fields={conflicts} resolve={resolveConflicts} />
       {message ? <p className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
     </div>

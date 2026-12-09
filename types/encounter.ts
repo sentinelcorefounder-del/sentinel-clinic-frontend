@@ -127,6 +127,7 @@ export type OcularDiagnosticAssessment = {
   ops_review_note?: string;
   issued_at?: string | null;
   current_version?: number | null;
+  updated_at?: string;
 };
 
 export type OcularInvestigation = {
