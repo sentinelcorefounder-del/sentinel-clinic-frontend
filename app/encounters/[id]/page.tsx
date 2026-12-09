@@ -786,17 +786,6 @@ export default function EncounterDetailPage({ params }: Props) {
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="space-y-1">
-              <span className="text-sm font-medium">Unaided VA - Left</span>
-              <input
-                type="text"
-                value={measurementForm.left_unaided_va}
-                onChange={(e) => handleMeasurementChange("left_unaided_va", e.target.value)}
-                placeholder="e.g. 6/9"
-                className="w-full rounded-lg border px-3 py-2"
-              />
-            </label>
-
-            <label className="space-y-1">
               <span className="text-sm font-medium">Unaided VA - Right</span>
               <input
                 type="text"
@@ -808,14 +797,12 @@ export default function EncounterDetailPage({ params }: Props) {
             </label>
 
             <label className="space-y-1">
-              <span className="text-sm font-medium">Corrected/Pinhole VA - Left</span>
+              <span className="text-sm font-medium">Unaided VA - Left</span>
               <input
                 type="text"
-                value={measurementForm.left_corrected_pinhole_va}
-                onChange={(e) =>
-                  handleMeasurementChange("left_corrected_pinhole_va", e.target.value)
-                }
-                placeholder="e.g. 6/12"
+                value={measurementForm.left_unaided_va}
+                onChange={(e) => handleMeasurementChange("left_unaided_va", e.target.value)}
+                placeholder="e.g. 6/9"
                 className="w-full rounded-lg border px-3 py-2"
               />
             </label>
@@ -834,16 +821,16 @@ export default function EncounterDetailPage({ params }: Props) {
             </label>
 
             <label className="space-y-1">
-              <span className="text-sm font-medium">Left VA method used</span>
-              <select
-                value={measurementForm.left_va_method}
-                onChange={(e) => handleMeasurementChange("left_va_method", e.target.value)}
+              <span className="text-sm font-medium">Corrected/Pinhole VA - Left</span>
+              <input
+                type="text"
+                value={measurementForm.left_corrected_pinhole_va}
+                onChange={(e) =>
+                  handleMeasurementChange("left_corrected_pinhole_va", e.target.value)
+                }
+                placeholder="e.g. 6/12"
                 className="w-full rounded-lg border px-3 py-2"
-              >
-                <option value="">Not recorded</option>
-                <option value="corrected">Corrected</option>
-                <option value="pinhole">Pinhole</option>
-              </select>
+              />
             </label>
 
             <label className="space-y-1">
@@ -858,23 +845,23 @@ export default function EncounterDetailPage({ params }: Props) {
                 <option value="pinhole">Pinhole</option>
               </select>
             </label>
+
+            <label className="space-y-1">
+              <span className="text-sm font-medium">Left VA method used</span>
+              <select
+                value={measurementForm.left_va_method}
+                onChange={(e) => handleMeasurementChange("left_va_method", e.target.value)}
+                className="w-full rounded-lg border px-3 py-2"
+              >
+                <option value="">Not recorded</option>
+                <option value="corrected">Corrected</option>
+                <option value="pinhole">Pinhole</option>
+              </select>
+            </label>
           </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="space-y-1">
-            <span className="text-sm font-medium">IOP Before Dilation - Left</span>
-            <input
-              type="text"
-              value={measurementForm.iop_before_dilation_left}
-              onChange={(e) =>
-                handleMeasurementChange("iop_before_dilation_left", e.target.value)
-              }
-              placeholder="e.g. 14 mmHg"
-              className="w-full rounded-lg border px-3 py-2"
-            />
-          </label>
-
           <label className="space-y-1">
             <span className="text-sm font-medium">IOP Before Dilation - Right</span>
             <input
@@ -884,6 +871,19 @@ export default function EncounterDetailPage({ params }: Props) {
                 handleMeasurementChange("iop_before_dilation_right", e.target.value)
               }
               placeholder="e.g. 15 mmHg"
+              className="w-full rounded-lg border px-3 py-2"
+            />
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-sm font-medium">IOP Before Dilation - Left</span>
+            <input
+              type="text"
+              value={measurementForm.iop_before_dilation_left}
+              onChange={(e) =>
+                handleMeasurementChange("iop_before_dilation_left", e.target.value)
+              }
+              placeholder="e.g. 14 mmHg"
               className="w-full rounded-lg border px-3 py-2"
             />
           </label>
@@ -902,19 +902,6 @@ export default function EncounterDetailPage({ params }: Props) {
           </label>
 
           <label className="space-y-1">
-            <span className="text-sm font-medium">IOP After Dilation - Left</span>
-            <input
-              type="text"
-              value={measurementForm.iop_after_dilation_left}
-              onChange={(e) =>
-                handleMeasurementChange("iop_after_dilation_left", e.target.value)
-              }
-              placeholder="e.g. 15 mmHg"
-              className="w-full rounded-lg border px-3 py-2"
-            />
-          </label>
-
-          <label className="space-y-1">
             <span className="text-sm font-medium">IOP After Dilation - Right</span>
             <input
               type="text"
@@ -923,6 +910,19 @@ export default function EncounterDetailPage({ params }: Props) {
                 handleMeasurementChange("iop_after_dilation_right", e.target.value)
               }
               placeholder="e.g. 16 mmHg"
+              className="w-full rounded-lg border px-3 py-2"
+            />
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-sm font-medium">IOP After Dilation - Left</span>
+            <input
+              type="text"
+              value={measurementForm.iop_after_dilation_left}
+              onChange={(e) =>
+                handleMeasurementChange("iop_after_dilation_left", e.target.value)
+              }
+              placeholder="e.g. 15 mmHg"
               className="w-full rounded-lg border px-3 py-2"
             />
           </label>

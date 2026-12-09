@@ -80,7 +80,7 @@ export default function RetinalAssessmentsPage() {
         <div>
           <h1 className="text-2xl font-bold">Retinal Assessments</h1>
           <p className="text-sm text-slate-600">
-            Diabetic, ocular and combined assessments in one clinical workspace.
+            Diabetic, targeted retinal, ocular and combined assessments.
           </p>
         </div>
         {profile?.can_create_direct_patients &&
@@ -119,6 +119,7 @@ export default function RetinalAssessmentsPage() {
           >
             <option value="all">All pathways</option>
             <option value="diabetic_screening">Diabetic</option>
+            <option value="eye_health_screening">Targeted retinal / glaucoma risk</option>
             <option value="ocular_diagnostics">Ocular</option>
             <option value="combined_assessment">Combined</option>
           </select>
@@ -131,6 +132,7 @@ export default function RetinalAssessmentsPage() {
             <tr>
               {[
                 "Encounter",
+                "Assessment date",
                 "Patient",
                 "Pathway",
                 "Source",
@@ -149,7 +151,7 @@ export default function RetinalAssessmentsPage() {
           <tbody>
             {!filtered.length ? (
               <tr>
-                <td colSpan={9} className="p-6 text-slate-600">
+                <td colSpan={10} className="p-6 text-slate-600">
                   No assessments match the selected filters.
                 </td>
               </tr>
@@ -157,6 +159,9 @@ export default function RetinalAssessmentsPage() {
               filtered.map((row) => (
                 <tr key={row.id} className="border-t">
                   <td className="p-4 font-semibold">{row.encounter_id}</td>
+                  <td className="whitespace-nowrap p-4">
+                    <time dateTime={row.encounter_date}>{row.encounter_date}</time>
+                  </td>
                   <td className="p-4">{row.patient}</td>
                   <td className="p-4">
                     <PathwayBadge programme={row.programme} />
