@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { fetchEncounters, fetchMyOrganizationCapabilities, type OrganizationCapabilityProfile } from "@/lib/api";
+import { fetchMyOrganizationCapabilities, type OrganizationCapabilityProfile } from "@/lib/api";
 import { ensureCsrf } from "@/lib/auth";
 import { diabetesStatusLabels, type AssessmentProgramme, type Encounter, type EncounterWorkingNote } from "@/types/encounter";
 
@@ -131,48 +131,65 @@ export default function RetinalAssessmentsPage() {
   const [outcome, setOutcome] = useState("");
   const [delivery, setDelivery] = useState("");
   const [diabetesStatus, setDiabetesStatus] = useState("");
+  const [branch, setBranch] = useState("");
   const [ordering, setOrdering] = useState("assessment");
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  const [options, setOptions] = useState<Record<"status" | "outcome" | "delivery", string[]> & {
+    branches: { id: number; name: string }[];
+  }>({
+    status: [], outcome: [], delivery: [], branches: [],
+  });
 
   useEffect(() => {
-    Promise.all([fetchEncounters(), fetchMyOrganizationCapabilities()])
-      .then(([encounters, capability]) => {
-        setRows(encounters);
-        setProfile(capability);
-      })
-      .catch((err) => setError(err.message));
+    fetchMyOrganizationCapabilities().then(setProfile).catch(() => setProfile(null));
   }, []);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    const matches = rows.filter((row) => {
-      const reports = Object.values(row.report_progress ?? {});
-      return (
-        (source === "all" || row.source_type === source) &&
-        (pathway === "all" || row.programme === pathway) &&
-        (!fromDate || row.encounter_date >= fromDate) &&
-        (!toDate || row.encounter_date <= toDate) &&
-        (!diabetesStatus || (row.diabetes_status ?? "unknown") === diabetesStatus) &&
-        (!reportStatus || reports.some((report) => report.status === reportStatus)) &&
-        (!outcome || reports.some((report) => report.outcome === outcome)) &&
-        (!delivery || reports.some((report) => report.delivery === delivery)) &&
-        (!term || [row.patient_name, row.sentinel_patient_id, row.encounter_id].some(
-          (value) => value?.toLocaleLowerCase().includes(term)
-        ))
-      );
-    });
-    return matches.sort((a, b) => {
-      const assessmentOrder = b.encounter_date.localeCompare(a.encounter_date) || b.id - a.id;
-      if (ordering === "assessment") return assessmentOrder;
-      const aTime = a.clinical_activity?.modified_at;
-      const bTime = b.clinical_activity?.modified_at;
-      if (!aTime || !bTime) return Number(Boolean(bTime)) - Number(Boolean(aTime)) || assessmentOrder;
-      const activityOrder = new Date(bTime).getTime() - new Date(aTime).getTime();
-      return (ordering === "activity_oldest" ? -activityOrder : activityOrder) || assessmentOrder;
-    });
-  }, [rows, source, pathway, search, fromDate, toDate, reportStatus, outcome, delivery, diabetesStatus, ordering]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      const query = new URLSearchParams({ page: String(page), ordering });
+      for (const [key, value] of Object.entries({
+        search: search.trim(), source, programme: pathway, from_date: fromDate, to_date: toDate,
+        report_status: reportStatus, outcome, delivery, diabetes_status: diabetesStatus, branch,
+      })) {
+        if (value && value !== "all") query.set(key, value);
+      }
+      try {
+        const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+        const response = await fetch(`${base}/api/encounters/worklist/?${query}`, {
+          credentials: "include", cache: "no-store", signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Unable to load retinal assessments.");
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+        setRows(result.results);
+        setCount(result.count);
+        setHasNext(Boolean(result.next));
+        setOptions(result.filters);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setRows([]);
+          setCount(0);
+          setHasNext(false);
+          setError(error instanceof Error ? error.message : "Unable to load retinal assessments.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [page, ordering, search, source, pathway, fromDate, toDate, reportStatus, outcome, delivery, diabetesStatus, branch, reload]);
 
-  const reports = rows.flatMap((row) => Object.values(row.report_progress ?? {}));
   const reportFilters = [
     { label: "Report progress", key: "status", value: reportStatus, set: setReportStatus },
     { label: "Clinical outcome", key: "outcome", value: outcome, set: setOutcome },
@@ -208,23 +225,23 @@ export default function RetinalAssessmentsPage() {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => { setPage(1); setSearch(event.target.value); }}
             className="rounded-xl border px-3 py-2"
           />
         </label>
         <label className="text-sm font-medium text-slate-700">
           <span className="mb-1 block">Assessment from</span>
-          <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} className="rounded-xl border px-3 py-2" />
+          <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => { setPage(1); setFromDate(event.target.value); }} className="rounded-xl border px-3 py-2" />
         </label>
         <label className="text-sm font-medium text-slate-700">
           <span className="mb-1 block">Assessment through</span>
-          <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setToDate(event.target.value)} className="rounded-xl border px-3 py-2" />
+          <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => { setPage(1); setToDate(event.target.value); }} className="rounded-xl border px-3 py-2" />
         </label>
         <label className="text-sm font-medium text-slate-700">
           <span className="mb-1 block">Source</span>
           <select
             value={source}
-            onChange={(event) => setSource(event.target.value)}
+            onChange={(event) => { setPage(1); setSource(event.target.value); }}
             className="rounded-xl border px-3 py-2"
           >
             <option value="all">All sources</option>
@@ -236,7 +253,7 @@ export default function RetinalAssessmentsPage() {
           <span className="mb-1 block">Assessment pathway</span>
           <select
             value={pathway}
-            onChange={(event) => setPathway(event.target.value as PathwayFilter)}
+            onChange={(event) => { setPage(1); setPathway(event.target.value as PathwayFilter); }}
             className="rounded-xl border px-3 py-2"
           >
             <option value="all">All pathways</option>
@@ -249,9 +266,9 @@ export default function RetinalAssessmentsPage() {
         {reportFilters.map((filter) => (
           <label key={filter.key} className="text-sm font-medium text-slate-700">
             <span className="mb-1 block">{filter.label}</span>
-            <select value={filter.value} onChange={(event) => filter.set(event.target.value)} className="rounded-xl border px-3 py-2">
+            <select value={filter.value} onChange={(event) => { setPage(1); filter.set(event.target.value); }} className="rounded-xl border px-3 py-2">
               <option value="">All</option>
-              {[...new Set(reports.map((report) => report[filter.key]).filter(Boolean))].sort().map((value) => (
+              {options[filter.key].map((value) => (
                 <option key={value} value={value}>{pretty(value)}</option>
               ))}
             </select>
@@ -259,7 +276,7 @@ export default function RetinalAssessmentsPage() {
         ))}
         <label className="text-sm font-medium text-slate-700">
           <span className="mb-1 block">Diabetes status</span>
-          <select value={diabetesStatus} onChange={(event) => setDiabetesStatus(event.target.value)} className="rounded-xl border px-3 py-2">
+          <select value={diabetesStatus} onChange={(event) => { setPage(1); setDiabetesStatus(event.target.value); }} className="rounded-xl border px-3 py-2">
             <option value="">All</option>
             {Object.entries(diabetesStatusLabels).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
@@ -267,17 +284,26 @@ export default function RetinalAssessmentsPage() {
           </select>
         </label>
         <label className="text-sm font-medium text-slate-700">
+          <span className="mb-1 block">Branch</span>
+          <select value={branch} onChange={(event) => { setPage(1); setBranch(event.target.value); }} className="rounded-xl border px-3 py-2">
+            <option value="">All accessible branches</option>
+            {options.branches.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-slate-700">
           <span className="mb-1 block">Sort by</span>
-          <select value={ordering} onChange={(event) => setOrdering(event.target.value)} className="rounded-xl border px-3 py-2">
+          <select value={ordering} onChange={(event) => { setPage(1); setOrdering(event.target.value); }} className="rounded-xl border px-3 py-2">
             <option value="assessment">Assessment date, newest first</option>
             <option value="activity_newest">Clinical activity, newest first</option>
             <option value="activity_oldest">Clinical activity, oldest first</option>
+            <option value="urgent">Urgent first</option>
+            <option value="unfinished">Oldest unfinished first</option>
           </select>
         </label>
       </div>
 
       <p className="text-sm text-slate-600" aria-live="polite">
-        {filtered.length} of {rows.length} assessments
+        {loading ? "Loading assessments…" : `${count} matching assessments`}
       </p>
       <div className="overflow-x-auto rounded-2xl border bg-white">
         <table className="w-full text-left text-sm">
@@ -307,14 +333,14 @@ export default function RetinalAssessmentsPage() {
             </tr>
           </thead>
           <tbody>
-            {!filtered.length ? (
+            {!rows.length ? (
               <tr>
                 <td colSpan={15} className="p-6 text-slate-600">
                   No assessments match the selected filters.
                 </td>
               </tr>
             ) : (
-              filtered.map((row) => (
+              rows.map((row) => (
                 <tr key={row.id} className="border-t">
                   <td className="p-4 font-semibold">{row.encounter_id}</td>
                   <td className="whitespace-nowrap p-4">
@@ -338,6 +364,12 @@ export default function RetinalAssessmentsPage() {
                     <div className="text-xs text-slate-600">
                       Diabetes status · {diabetesStatusLabels[row.diabetes_status ?? "unknown"]}
                     </div>
+                    {row.diabetes_duration && <div className="text-xs text-slate-600">
+                      Recorded duration · {row.diabetes_duration}
+                    </div>}
+                    {row.assessment_location_snapshot?.branch_name && <div className="text-xs text-slate-600">
+                      Branch · {row.assessment_location_snapshot.branch_name}
+                    </div>}
                   </td>
                   <td className="p-4">
                     <PathwayBadge programme={row.programme} />
@@ -363,13 +395,7 @@ export default function RetinalAssessmentsPage() {
                     <WorkingNoteEditor
                       key={row.working_note?.id ?? "new"}
                       row={row}
-                      onSave={(note) => setRows((current) => current.map(
-                        (item) => item.id === row.id ? {
-                          ...item,
-                          working_note: note,
-                          clinical_activity: { modified_at: note.created_at, modified_by: note.modified_by },
-                        } : item
-                      ))}
+                      onSave={() => setReload((value) => value + 1)}
                     />
                   </td>
                   <td className="p-4">
@@ -386,6 +412,13 @@ export default function RetinalAssessmentsPage() {
           </tbody>
         </table>
       </div>
+      <nav aria-label="Assessment pages" className="flex items-center gap-3">
+        <button type="button" disabled={loading || page === 1} onClick={() => setPage(page - 1)}
+          className="rounded border px-3 py-1 disabled:opacity-50">Previous</button>
+        <span>Page {page}</span>
+        <button type="button" disabled={loading || !hasNext} onClick={() => setPage(page + 1)}
+          className="rounded border px-3 py-1 disabled:opacity-50">Next</button>
+      </nav>
     </main>
   );
 }
