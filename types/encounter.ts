@@ -36,10 +36,30 @@ export type ActiveReferralResponse = {
   clinic_direct_override_allowed: boolean;
 };
 
+export type EncounterWorkingNote = {
+  id: number;
+  body: string;
+  modified_by: string;
+  created_at: string;
+};
+
+export const diabetesStatusLabels = {
+  unknown: "Not recorded",
+  yes: "Diabetes recorded",
+  no: "Recorded as no diabetes",
+} as const;
+
 export type Encounter = {
   id: number;
   encounter_id: string;
   patient: number;
+  patient_name?: string;
+  sentinel_patient_id?: string | null;
+  age_at_assessment?: number | null;
+  working_note?: EncounterWorkingNote | null;
+  can_edit_working_note?: boolean;
+  report_progress?: Record<string, { status: string; outcome: string; delivery: string }> | null;
+  clinical_activity?: { modified_at: string; modified_by: string | null } | null;
   encounter_date: string;
   encounter_type: string;
   programme: AssessmentProgramme;
@@ -66,6 +86,7 @@ export type Encounter = {
   source_overridden_at?: string | null;
   screening_status: string;
   is_diabetic: boolean;
+  diabetes_status?: keyof typeof diabetesStatusLabels;
   diabetes_duration?: string;
   symptoms_notes?: string;
   clinical_notes?: string;

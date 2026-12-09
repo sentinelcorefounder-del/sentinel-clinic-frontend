@@ -1,5 +1,7 @@
 "use client";
 
+import { eyeDisplayOrder } from "@/lib/laterality";
+
 import { useEffect, useState } from "react";
 
 import {
@@ -247,7 +249,7 @@ export default function OcularInvestigationsAIReview({
         </div>
         {fundusUploads.length ? (
           <div className="grid gap-3 md:grid-cols-2">
-            {fundusUploads.map((upload) => (
+            {[...fundusUploads].sort((a, b) => eyeDisplayOrder(a.eye_laterality) - eyeDisplayOrder(b.eye_laterality)).map((upload) => (
               <a
                 key={upload.id}
                 href={upload.image_file}
@@ -269,7 +271,7 @@ export default function OcularInvestigationsAIReview({
 
       <div className="space-y-3">
         {investigations.length === 0 ? <p className="text-sm text-gray-600">No ocular investigation files uploaded.</p> :
-          investigations.map((item) => (
+          [...investigations].sort((a, b) => eyeDisplayOrder(a.laterality) - eyeDisplayOrder(b.laterality)).map((item) => (
             <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded border p-3 text-sm">
               <div>
                 <p className="font-semibold">{item.investigation_id} · {item.investigation_type.replaceAll("_", " ")}</p>

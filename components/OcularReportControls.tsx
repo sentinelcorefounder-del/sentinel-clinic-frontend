@@ -1,5 +1,7 @@
 "use client";
 
+import { eyeDisplayOrder } from "@/lib/laterality";
+
 import { useEffect, useState } from "react";
 
 import { getOcularAssessmentPdfUrl, updateOcularAssessment } from "@/lib/api";
@@ -67,6 +69,31 @@ export default function OcularReportControls({
   }
 
   const reportLocked = ["awaiting_ops", "issued", "ops_approved"].includes(assessment.report_status || "");
+  const availableFundus = new Set(
+    fundusUploads.filter((item) => item.image_type === "fundus").map((item) => item.id)
+  );
+  const availableInvestigations = new Set(ocularInvestigations.map((item) => item.id));
+  const unavailableAttachments = form.selected_fundus_upload_ids.some((id) => !availableFundus.has(id))
+    || form.selected_ocular_investigation_ids.some((id) => !availableInvestigations.has(id));
+
+  function clearUnavailableAttachments() {
+    setForm((current) => {
+      const fundusIds = current.selected_fundus_upload_ids.filter((id) => availableFundus.has(id));
+      const investigationIds = current.selected_ocular_investigation_ids.filter((id) => availableInvestigations.has(id));
+      const captionKeys = new Set([
+        ...fundusIds.map((id) => `fundus:${id}`),
+        ...investigationIds.map((id) => `investigation:${id}`),
+      ]);
+      return {
+        ...current,
+        selected_fundus_upload_ids: fundusIds,
+        selected_ocular_investigation_ids: investigationIds,
+        attachment_captions: Object.fromEntries(Object.entries(current.attachment_captions).filter(
+          ([key]) => captionKeys.has(key)
+        )),
+      };
+    });
+  }
 
   async function save() {
     try {
@@ -153,8 +180,12 @@ export default function OcularReportControls({
         {form.report_layout === "with_investigations" ? (
           <div className="mt-4 space-y-3">
             {[
-              ...fundusUploads.map((item) => ({ id: item.id, kind: "fundus" as const, label: `Fundus photograph — ${item.eye_laterality}` })),
-              ...ocularInvestigations.map((item) => ({ id: item.id, kind: "investigation" as const, label: `${item.investigation_type.replaceAll("_", " ")} — ${item.laterality}` })),
+              ...fundusUploads.filter((item) => availableFundus.has(item.id))
+                .sort((a, b) => eyeDisplayOrder(a.eye_laterality) - eyeDisplayOrder(b.eye_laterality))
+                .map((item) => ({ id: item.id, kind: "fundus" as const, label: `Fundus photograph — ${item.eye_laterality}` })),
+              ...[...ocularInvestigations]
+                .sort((a, b) => eyeDisplayOrder(a.laterality) - eyeDisplayOrder(b.laterality))
+                .map((item) => ({ id: item.id, kind: "investigation" as const, label: `${item.investigation_type.replaceAll("_", " ")} — ${item.laterality}` })),
             ].map((item) => {
               const field = item.kind === "fundus" ? "selected_fundus_upload_ids" : "selected_ocular_investigation_ids";
               const selected = form[field].includes(item.id);
@@ -196,7 +227,15 @@ export default function OcularReportControls({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={saving || reportLocked} onClick={() => void save()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
+        {!reportLocked && unavailableAttachments && (
+          <div role="alert" className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+            <p>Some selected attachments are unavailable. Clear those selections before choosing replacements.</p>
+            <button type="button" onClick={clearUnavailableAttachments} className="rounded border px-2 py-1">
+              Clear unavailable selections
+            </button>
+          </div>
+        )}
+        <button type="button" disabled={saving || reportLocked || unavailableAttachments} onClick={() => void save()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
           {saving ? "Saving..." : "Save report"}
         </button>
         <button

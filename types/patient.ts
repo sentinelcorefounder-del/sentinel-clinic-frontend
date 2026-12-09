@@ -22,6 +22,7 @@ export type Patient = {
   sentinel_patient_id?: string;
   master_patient_id?: number | null;
   is_diabetic?: boolean;
+  recorded_diabetic?: boolean;
   next_diabetic_recall_due_date?: string | null;
   diabetic_recall_status?: string;
 

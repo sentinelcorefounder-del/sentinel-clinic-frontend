@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchEncounters, fetchMyOrganizationCapabilities, type OrganizationCapabilityProfile } from "@/lib/api";
-import type { AssessmentProgramme, Encounter } from "@/types/encounter";
+import { ensureCsrf } from "@/lib/auth";
+import { diabetesStatusLabels, type AssessmentProgramme, type Encounter, type EncounterWorkingNote } from "@/types/encounter";
 
 type PathwayFilter = "all" | AssessmentProgramme;
 
@@ -36,6 +37,14 @@ function pretty(value?: string) {
     : "—";
 }
 
+function ActivityTime({ value }: { value: string }) {
+  return <time dateTime={value}>
+    {new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+    }).format(new Date(value))} UTC
+  </time>;
+}
+
 function PathwayBadge({ programme }: { programme: AssessmentProgramme }) {
   const details = pathwayDetails[programme] || {
     label: pretty(programme),
@@ -48,11 +57,81 @@ function PathwayBadge({ programme }: { programme: AssessmentProgramme }) {
   );
 }
 
+function WorkingNoteEditor({ row, onSave }: {
+  row: Encounter;
+  onSave: (note: EncounterWorkingNote) => void;
+}) {
+  const [body, setBody] = useState(row.working_note?.body ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const latest = row.working_note;
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const { csrfToken } = await ensureCsrf();
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const response = await fetch(`${baseUrl}/api/encounters/${row.id}/working-note/`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ body, previous_id: latest?.id ?? null }),
+      });
+      if (response.status === 409) {
+        throw new Error("The note changed. Reload before editing it.");
+      }
+      if (!response.ok) throw new Error("Unable to save the working note.");
+      onSave(await response.json());
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to save the working note.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!row.can_edit_working_note) return <span>—</span>;
+  return (
+    <div className="min-w-52 space-y-2">
+      <textarea
+        aria-label={`Working note for ${row.encounter_id}`}
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        maxLength={4000}
+        rows={2}
+        className="w-full rounded border p-2"
+      />
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={saving || body.trim() === (latest?.body ?? "")}
+        className="rounded border px-2 py-1 text-sm disabled:opacity-50"
+      >
+        {saving ? "Saving…" : "Save note"}
+      </button>
+      {latest && (
+        <div className="text-xs text-slate-600">
+          {latest.modified_by} · <ActivityTime value={latest.created_at} />
+        </div>
+      )}
+      {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+    </div>
+  );
+}
+
 export default function RetinalAssessmentsPage() {
   const [rows, setRows] = useState<Encounter[]>([]);
   const [profile, setProfile] = useState<OrganizationCapabilityProfile | null>(null);
   const [source, setSource] = useState("all");
   const [pathway, setPathway] = useState<PathwayFilter>("all");
+  const [search, setSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [delivery, setDelivery] = useState("");
+  const [diabetesStatus, setDiabetesStatus] = useState("");
+  const [ordering, setOrdering] = useState("assessment");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -64,15 +143,41 @@ export default function RetinalAssessmentsPage() {
       .catch((err) => setError(err.message));
   }, []);
 
-  const filtered = useMemo(
-    () =>
-      rows.filter(
-        (row) =>
-          (source === "all" || row.source_type === source) &&
-          (pathway === "all" || row.programme === pathway)
-      ),
-    [rows, source, pathway]
-  );
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    const matches = rows.filter((row) => {
+      const reports = Object.values(row.report_progress ?? {});
+      return (
+        (source === "all" || row.source_type === source) &&
+        (pathway === "all" || row.programme === pathway) &&
+        (!fromDate || row.encounter_date >= fromDate) &&
+        (!toDate || row.encounter_date <= toDate) &&
+        (!diabetesStatus || (row.diabetes_status ?? "unknown") === diabetesStatus) &&
+        (!reportStatus || reports.some((report) => report.status === reportStatus)) &&
+        (!outcome || reports.some((report) => report.outcome === outcome)) &&
+        (!delivery || reports.some((report) => report.delivery === delivery)) &&
+        (!term || [row.patient_name, row.sentinel_patient_id, row.encounter_id].some(
+          (value) => value?.toLocaleLowerCase().includes(term)
+        ))
+      );
+    });
+    return matches.sort((a, b) => {
+      const assessmentOrder = b.encounter_date.localeCompare(a.encounter_date) || b.id - a.id;
+      if (ordering === "assessment") return assessmentOrder;
+      const aTime = a.clinical_activity?.modified_at;
+      const bTime = b.clinical_activity?.modified_at;
+      if (!aTime || !bTime) return Number(Boolean(bTime)) - Number(Boolean(aTime)) || assessmentOrder;
+      const activityOrder = new Date(bTime).getTime() - new Date(aTime).getTime();
+      return (ordering === "activity_oldest" ? -activityOrder : activityOrder) || assessmentOrder;
+    });
+  }, [rows, source, pathway, search, fromDate, toDate, reportStatus, outcome, delivery, diabetesStatus, ordering]);
+
+  const reports = rows.flatMap((row) => Object.values(row.report_progress ?? {}));
+  const reportFilters = [
+    { label: "Report progress", key: "status", value: reportStatus, set: setReportStatus },
+    { label: "Clinical outcome", key: "outcome", value: outcome, set: setOutcome },
+    { label: "Patient delivery", key: "delivery", value: delivery, set: setDelivery },
+  ] as const;
 
   return (
     <main className="sentinel-page space-y-6">
@@ -99,6 +204,23 @@ export default function RetinalAssessmentsPage() {
 
       <div className="flex flex-wrap gap-3 rounded-2xl border bg-white p-4">
         <label className="text-sm font-medium text-slate-700">
+          <span className="mb-1 block">Patient or encounter</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="rounded-xl border px-3 py-2"
+          />
+        </label>
+        <label className="text-sm font-medium text-slate-700">
+          <span className="mb-1 block">Assessment from</span>
+          <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} className="rounded-xl border px-3 py-2" />
+        </label>
+        <label className="text-sm font-medium text-slate-700">
+          <span className="mb-1 block">Assessment through</span>
+          <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setToDate(event.target.value)} className="rounded-xl border px-3 py-2" />
+        </label>
+        <label className="text-sm font-medium text-slate-700">
           <span className="mb-1 block">Source</span>
           <select
             value={source}
@@ -124,8 +246,39 @@ export default function RetinalAssessmentsPage() {
             <option value="combined_assessment">Combined</option>
           </select>
         </label>
+        {reportFilters.map((filter) => (
+          <label key={filter.key} className="text-sm font-medium text-slate-700">
+            <span className="mb-1 block">{filter.label}</span>
+            <select value={filter.value} onChange={(event) => filter.set(event.target.value)} className="rounded-xl border px-3 py-2">
+              <option value="">All</option>
+              {[...new Set(reports.map((report) => report[filter.key]).filter(Boolean))].sort().map((value) => (
+                <option key={value} value={value}>{pretty(value)}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <label className="text-sm font-medium text-slate-700">
+          <span className="mb-1 block">Diabetes status</span>
+          <select value={diabetesStatus} onChange={(event) => setDiabetesStatus(event.target.value)} className="rounded-xl border px-3 py-2">
+            <option value="">All</option>
+            {Object.entries(diabetesStatusLabels).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-slate-700">
+          <span className="mb-1 block">Sort by</span>
+          <select value={ordering} onChange={(event) => setOrdering(event.target.value)} className="rounded-xl border px-3 py-2">
+            <option value="assessment">Assessment date, newest first</option>
+            <option value="activity_newest">Clinical activity, newest first</option>
+            <option value="activity_oldest">Clinical activity, oldest first</option>
+          </select>
+        </label>
       </div>
 
+      <p className="text-sm text-slate-600" aria-live="polite">
+        {filtered.length} of {rows.length} assessments
+      </p>
       <div className="overflow-x-auto rounded-2xl border bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-100">
@@ -133,6 +286,7 @@ export default function RetinalAssessmentsPage() {
               {[
                 "Encounter",
                 "Assessment date",
+                "Last recorded clinical activity",
                 "Patient",
                 "Pathway",
                 "Source",
@@ -140,6 +294,10 @@ export default function RetinalAssessmentsPage() {
                 "Workflow",
                 "Payment",
                 "Status",
+                "Report progress",
+                "Clinical outcome",
+                "Patient delivery",
+                "Internal working note",
                 "Action",
               ].map((heading) => (
                 <th key={heading} className="p-4">
@@ -151,7 +309,7 @@ export default function RetinalAssessmentsPage() {
           <tbody>
             {!filtered.length ? (
               <tr>
-                <td colSpan={10} className="p-6 text-slate-600">
+                <td colSpan={15} className="p-6 text-slate-600">
                   No assessments match the selected filters.
                 </td>
               </tr>
@@ -162,7 +320,25 @@ export default function RetinalAssessmentsPage() {
                   <td className="whitespace-nowrap p-4">
                     <time dateTime={row.encounter_date}>{row.encounter_date}</time>
                   </td>
-                  <td className="p-4">{row.patient}</td>
+                  <td className="whitespace-nowrap p-4">
+                    {row.clinical_activity ? (
+                      <>
+                        <ActivityTime value={row.clinical_activity.modified_at} />
+                        <div className="text-xs text-slate-600">
+                          {row.clinical_activity.modified_by || "Actor unrecorded"}
+                        </div>
+                      </>
+                    ) : "—"}
+                  </td>
+                  <td className="p-4">
+                    <div>{row.patient_name || "Name unavailable"}</div>
+                    <div className="whitespace-nowrap text-xs text-slate-600">
+                      {row.sentinel_patient_id || "Sentinel ID unavailable"}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      Diabetes status · {diabetesStatusLabels[row.diabetes_status ?? "unknown"]}
+                    </div>
+                  </td>
                   <td className="p-4">
                     <PathwayBadge programme={row.programme} />
                   </td>
@@ -171,6 +347,31 @@ export default function RetinalAssessmentsPage() {
                   <td className="p-4">{pretty(row.workflow_route)}</td>
                   <td className="p-4">{pretty(row.payment_responsibility)}</td>
                   <td className="p-4">{pretty(row.screening_status)}</td>
+                  {reportFilters.map(({ key }) => (
+                    <td key={key} className="p-4">
+                      {Object.entries(row.report_progress ?? {}).map(([component, report]) => (
+                        <div key={component} className={key === "outcome" && /urgent|emergency/.test(report.outcome)
+                          ? "font-semibold text-red-800"
+                          : undefined}>
+                          <span className="font-medium">{pretty(component)}</span>{" "}
+                          {report[key] ? pretty(report[key]) : "—"}
+                        </div>
+                      ))}
+                    </td>
+                  ))}
+                  <td className="p-4">
+                    <WorkingNoteEditor
+                      key={row.working_note?.id ?? "new"}
+                      row={row}
+                      onSave={(note) => setRows((current) => current.map(
+                        (item) => item.id === row.id ? {
+                          ...item,
+                          working_note: note,
+                          clinical_activity: { modified_at: note.created_at, modified_by: note.modified_by },
+                        } : item
+                      ))}
+                    />
+                  </td>
                   <td className="p-4">
                     <Link
                       className="text-blue-700 underline"

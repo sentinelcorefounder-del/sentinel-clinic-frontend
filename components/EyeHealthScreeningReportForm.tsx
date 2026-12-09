@@ -1,5 +1,7 @@
 "use client";
 
+import { eyeDisplayOrder } from "@/lib/laterality";
+
 import { useEffect, useState } from "react";
 import { fetchEyeHealthReport, finalizeEyeHealthReport, previewEyeHealthReport, saveEyeHealthReport, startEyeHealthReportCorrection } from "@/lib/api";
 import type { EyeHealthScreeningReport, TargetedScreeningFindings } from "@/types/report";
@@ -88,8 +90,43 @@ export default function EyeHealthScreeningReportForm({encounterId,uploads,invest
   }
   async function finalize(){if(!report||!signoff)return setError("Confirm clinician sign-off after reviewing the preview.");setBusy(true);try{const value=await finalizeEyeHealthReport(report.id,report.lock_version);setReport(value);setMessage(value.clean_pdf_ready ? "Report finalized. Assessment completed, payment captured and clean downloads are ready." : "Report finalized. Final release is waiting on the applicable funding or release control.");}catch(value){setError(value instanceof Error?value.message:"Finalization failed.");}finally{setBusy(false);}}
   async function startCorrection(){const reason=window.prompt("Enter the required clinical correction reason:","")?.trim();if(!report||!reason)return;setBusy(true);try{setReport(await startEyeHealthReportCorrection(report.id,reason));setSignoff(false);setMessage("Correction draft opened. The prior finalized version remains immutable.");}catch(value){setError(value instanceof Error?value.message:"Correction could not be started.");}finally{setBusy(false);}}
-  const supportingInvestigations=investigations.filter((item)=>["visual_field","oct","other"].includes(item.investigation_type));
+  const supportingInvestigations = investigations
+    .filter((item) => ["visual_field", "oct", "other"].includes(item.investigation_type))
+    .sort((a, b) => eyeDisplayOrder(a.laterality) - eyeDisplayOrder(b.laterality));
+  const availableSelections = {
+    selected_fundus_upload_ids: new Set(uploads.map((item) => item.id)),
+    selected_ocular_investigation_ids: new Set(supportingInvestigations.map((item) => item.id)),
+    selected_visual_field_investigation_ids: new Set(
+      supportingInvestigations.filter((item) => item.investigation_type === "visual_field").map((item) => item.id)
+    ),
+  };
+  const selectionFields = Object.keys(availableSelections) as (keyof typeof availableSelections)[];
+  const hasUnavailableAttachments = selectionFields.some(
+    (field) => form[field].some((id) => !availableSelections[field].has(id))
+  );
   return <div className="space-y-5">
+    {!locked && hasUnavailableAttachments && (
+      <div role="alert" className="space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+        <p>Some selected attachments are unavailable. Clear those selections and verify the replacements before preview or signing.</p>
+        <button type="button" className="rounded border px-2 py-1" onClick={() => {
+          setForm((current) => ({
+            ...current,
+            selected_fundus_upload_ids: current.selected_fundus_upload_ids.filter(
+              (id) => availableSelections.selected_fundus_upload_ids.has(id)
+            ),
+            selected_ocular_investigation_ids: current.selected_ocular_investigation_ids.filter(
+              (id) => availableSelections.selected_ocular_investigation_ids.has(id)
+            ),
+            selected_visual_field_investigation_ids: current.selected_visual_field_investigation_ids.filter(
+              (id) => availableSelections.selected_visual_field_investigation_ids.has(id)
+            ),
+          }));
+          setSignoff(false);
+        }}>
+          Clear unavailable selections
+        </button>
+      </div>
+    )}
     <p className="text-sm text-slate-600">Patient-facing retinal and glaucoma-risk assessment report. Measurements and observations never determine a diagnosis or outcome automatically.</p>
     {report?.review_status ? <div className={`rounded border p-3 text-sm ${report.review_status === "awaiting_ops" ? "border-blue-200 bg-blue-50 text-blue-950" : report.review_status === "returned_to_clinic" ? "border-amber-200 bg-amber-50 text-amber-950" : report.review_status === "approved" ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "bg-slate-50"}`}><strong>Report workflow:</strong> {report.review_status.replaceAll("_", " ")}{report.review_status === "awaiting_ops" ? " — clinician-signed and awaiting Sentinel Ops review." : report.review_status === "returned_to_clinic" ? " — returned for correction; review the Ops note below before resubmitting." : report.review_status === "approved" ? " — Ops approved. Controlled distribution may proceed when release controls are satisfied." : ""}{report.ops_review_note ? <p className="mt-2"><strong>Ops note:</strong> {report.ops_review_note}</p> : null}</div> : null}
     {!report?.professional_defaults&&<p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">A verified professional profile is required before preview and sign-off.</p>}

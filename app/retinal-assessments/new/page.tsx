@@ -75,7 +75,7 @@ export default function NewRetinalAssessmentPage() {
     useState<ServicePackage>("diabetic_retinal_assessment");
 
   const [assessmentDate, setAssessmentDate] = useState(today());
-  const [isDiabetic, setIsDiabetic] = useState(false);
+  const [diabetesStatus, setDiabetesStatus] = useState("unknown");
   const [diabetesDuration, setDiabetesDuration] = useState("");
   const [symptomsNotes, setSymptomsNotes] = useState("");
   const [clinicalNotes, setClinicalNotes] = useState("");
@@ -295,8 +295,8 @@ export default function NewRetinalAssessmentPage() {
           effectiveSource === "hospital_referral"
             ? "hospital"
             : profile.default_payment_responsibility,
-        is_diabetic: isDiabetic,
-        diabetes_duration: isDiabetic ? diabetesDuration : "",
+        diabetes_status: diabetesStatus,
+        diabetes_duration: diabetesStatus === "yes" ? diabetesDuration : "",
         symptoms_notes: symptomsNotes,
         clinical_notes: clinicalNotes,
       });
@@ -583,17 +583,18 @@ export default function NewRetinalAssessmentPage() {
             />
           </label>
           <label>
-            <span className="mb-1 block text-sm font-medium">Diabetic</span>
+            <span className="mb-1 block text-sm font-medium">Diabetes status</span>
             <select
-              value={isDiabetic ? "yes" : "no"}
-              onChange={(event) => setIsDiabetic(event.target.value === "yes")}
+              value={diabetesStatus}
+              onChange={(event) => setDiabetesStatus(event.target.value)}
               className="w-full rounded-xl border p-3"
             >
-              <option value="no">No</option>
-              <option value="yes">Yes</option>
+              <option value="unknown">Not recorded</option>
+              <option value="no">Recorded as no diabetes</option>
+              <option value="yes">Diabetes recorded</option>
             </select>
           </label>
-          {isDiabetic ? <label>
+          {diabetesStatus === "yes" ? <label>
             <span className="mb-1 block text-sm font-medium">Diabetes duration</span>
             <input
               value={diabetesDuration}

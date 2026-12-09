@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import {
-  fetchClinicPatients,
-  type PatientSourceFilter,
-} from "@/lib/patients-api";
+import { fetchClinicPatients, type PatientQuery, type PatientSourceFilter } from "@/lib/patients-api";
 import { fetchEncounters } from "@/lib/api";
 import type { Patient } from "@/types/patient";
 import type { AssessmentProgramme, Encounter } from "@/types/encounter";
@@ -34,7 +31,7 @@ export default function PatientsTable() {
   const [source, setSource] =
     useState<PatientSourceFilter>("all");
   const [pathway, setPathway] = useState<PathwayFilter>("all");
-  const [diabeticFilter, setDiabeticFilter] = useState<"all" | "yes" | "no">("all");
+  const [diabeticFilter, setDiabeticFilter] = useState<NonNullable<PatientQuery["diabetic"]>>("all");
   const [ordering, setOrdering] = useState<"name" | "-name" | "created_at" | "-created_at" | "patient_id" | "-patient_id">("-created_at");
   const [hospitalId, setHospitalId] =
     useState<number | null>(null);
@@ -177,8 +174,9 @@ export default function PatientsTable() {
           Patient source
         </p>
         <label className="mb-3 block px-3 text-xs font-bold uppercase tracking-wide text-slate-500">Diabetes status
-          <select value={diabeticFilter} onChange={async (event) => { const value=event.target.value as "all"|"yes"|"no"; setDiabeticFilter(value); await loadPatients(source, hospitalId, value); }} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium normal-case tracking-normal text-slate-900">
-            <option value="all">All</option><option value="yes">Diabetic</option><option value="no">Non-diabetic</option>
+          <select value={diabeticFilter} onChange={async (event) => { const value = event.target.value as NonNullable<PatientQuery["diabetic"]>; setDiabeticFilter(value); await loadPatients(source, hospitalId, value); }} className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium normal-case tracking-normal text-slate-900">
+            <option value="all">All patient records</option>
+            <option value="recorded_yes">Documented diabetes</option>
           </select>
         </label>
 
@@ -402,7 +400,7 @@ export default function PatientsTable() {
 
                       <td className="p-4 text-sm">
                         <span className={`rounded-full px-2 py-1 text-xs font-semibold ${patient.is_diabetic ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-700"}`}>
-                          {patient.is_diabetic ? "Diabetic" : "Non-diabetic"}
+                          {patient.recorded_diabetic ? "Diabetes recorded" : patient.is_diabetic ? "Historical diabetes flag" : "No recorded diabetes flag"}
                         </span>
                         {patient.next_diabetic_recall_due_date ? <p className="mt-2 text-xs text-slate-600">Recall {patient.next_diabetic_recall_due_date} · {(patient.diabetic_recall_status || "scheduled").replaceAll("_", " ")}</p> : null}
                       </td>

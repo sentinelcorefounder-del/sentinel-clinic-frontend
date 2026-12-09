@@ -194,8 +194,8 @@ export default function OpsReportReviewPage({
         {report.clinical_responsibility ? <div className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm"><p className="font-semibold">Responsible clinician</p><p>{report.clinical_responsibility.clinician_name} · {report.clinical_responsibility.professional_role} · {report.clinical_responsibility.registration_number}</p><p>{report.clinical_responsibility.clinic_name} · {report.clinical_responsibility.branch_name} · authority: {report.clinical_responsibility.authority_used}</p></div> : <p className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm">Historical author is unknown; no responsibility has been inferred.</p>}
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Eye title="Left Eye" dr={report.left_dr_grade} mac={report.left_maculopathy_grade} />
-          <Eye title="Right Eye" dr={report.right_dr_grade} mac={report.right_maculopathy_grade} />
+          <Eye title="Right eye (RE/OD)" dr={report.right_dr_grade} mac={report.right_maculopathy_grade} />
+          <Eye title="Left eye (LE/OS)" dr={report.left_dr_grade} mac={report.left_maculopathy_grade} />
         </div>
 
         <div className="mt-4 space-y-2 text-sm">

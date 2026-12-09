@@ -23,6 +23,8 @@ import {
   type EncounterDiabeticRecall,
 } from "@/lib/api";
 import { getMe, hasAnyRole, type CurrentUser } from "@/lib/auth";
+import { eyeDisplayOrder } from "@/lib/laterality";
+import { diabetesStatusLabels } from "@/types/encounter";
 import { Encounter, OcularInvestigation } from "@/types/encounter";
 import { ImageUpload } from "@/types/upload";
 import { StructuredReport } from "@/types/report";
@@ -159,6 +161,7 @@ export default function EncounterDetailPage({ params }: Props) {
     dilation_notes: "",
   });
   const [clinicalIntakeForm, setClinicalIntakeForm] = useState({
+    diabetes_status: "unknown",
     diabetes_duration: "",
     symptoms_notes: "",
     clinical_notes: "",
@@ -231,6 +234,7 @@ export default function EncounterDetailPage({ params }: Props) {
 
     setEncounter(encounterData);
     setClinicalIntakeForm({
+      diabetes_status: encounterData.diabetes_status || "unknown",
       diabetes_duration: encounterData.diabetes_duration || "",
       symptoms_notes: encounterData.symptoms_notes || "",
       clinical_notes: encounterData.clinical_notes || "",
@@ -252,7 +256,7 @@ export default function EncounterDetailPage({ params }: Props) {
     });
 
     setPatient(patientData);
-    setUploads(uploadData);
+    setUploads([...uploadData].sort((a, b) => eyeDisplayOrder(a.eye_laterality) - eyeDisplayOrder(b.eye_laterality)));
     setReports(reportData);
     setHistoricalReports(historicalReportData);
     setDiabeticRecall(recallData);
@@ -305,7 +309,7 @@ export default function EncounterDetailPage({ params }: Props) {
   async function refreshUploads() {
     if (!encounter?.id) return;
     const refreshedUploads = await fetchEncounterUploads(String(encounter.id));
-    setUploads(refreshedUploads);
+    setUploads([...refreshedUploads].sort((a, b) => eyeDisplayOrder(a.eye_laterality) - eyeDisplayOrder(b.eye_laterality)));
   }
 
   async function handleImageUploaded() {
@@ -403,6 +407,7 @@ export default function EncounterDetailPage({ params }: Props) {
       const updatedEncounter = await updateEncounter(encounter.id, clinicalIntakeForm);
       setEncounter(updatedEncounter);
       setClinicalIntakeForm({
+        diabetes_status: updatedEncounter.diabetes_status || "unknown",
         diabetes_duration: updatedEncounter.diabetes_duration || "",
         symptoms_notes: updatedEncounter.symptoms_notes || "",
         clinical_notes: updatedEncounter.clinical_notes || "",
@@ -582,9 +587,11 @@ export default function EncounterDetailPage({ params }: Props) {
           <p>
             <strong>Patient:</strong>{" "}
             <Link href={`/patients/${patient.id}`} className="underline">
-              {patient.patient_id} - {patient.first_name} {patient.last_name}
+              {encounter.patient_name || `${patient.first_name} ${patient.last_name}`}
             </Link>
           </p>
+          <p><strong>Sentinel ID:</strong> {encounter.sentinel_patient_id || "Not recorded"}</p>
+          <p><strong>Age at assessment:</strong> {encounter.age_at_assessment ?? "Not recorded"}</p>
           <p>
             <strong>Date:</strong> {encounter.encounter_date}
           </p>
@@ -661,7 +668,15 @@ export default function EncounterDetailPage({ params }: Props) {
 
           {canEditClinicalIntake && editingClinicalIntake ? (
             <div className="grid gap-4">
-              {encounter.is_diabetic || clinicalIntakeForm.diabetes_duration ? (
+              <label className="space-y-1">
+                <span className="text-sm font-medium">Diabetes status</span>
+                <select value={clinicalIntakeForm.diabetes_status} onChange={(event) => handleClinicalIntakeChange("diabetes_status", event.target.value)} className="w-full rounded-lg border px-3 py-2">
+                  {Object.entries(diabetesStatusLabels).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              {clinicalIntakeForm.diabetes_status === "yes" || clinicalIntakeForm.diabetes_duration ? (
                 <label className="space-y-1">
                   <span className="text-sm font-medium">Diabetes duration</span>
                   <input
@@ -705,6 +720,10 @@ export default function EncounterDetailPage({ params }: Props) {
             </div>
           ) : (
             <dl className="grid gap-4 text-sm md:grid-cols-2">
+              <div>
+                <dt className="font-medium text-slate-700">Diabetes status</dt>
+                <dd>{diabetesStatusLabels[encounter.diabetes_status ?? "unknown"]}</dd>
+              </div>
               {encounter.is_diabetic || clinicalIntakeForm.diabetes_duration ? (
                 <div>
                   <dt className="font-medium text-slate-700">Diabetes duration</dt>

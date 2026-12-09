@@ -51,8 +51,8 @@ export default function HospitalReportDetailPage({ params }: { params: Promise<{
       <section className="rounded-xl border bg-white p-6">
         <h2 className="mb-4 text-xl font-semibold">Clinical Summary</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded border bg-slate-50 p-4"><strong>Left Eye</strong><p>DR: {report.left_dr_grade || "-"}</p><p>Maculopathy: {report.left_maculopathy_grade || "-"}</p></div>
-          <div className="rounded border bg-slate-50 p-4"><strong>Right Eye</strong><p>DR: {report.right_dr_grade || "-"}</p><p>Maculopathy: {report.right_maculopathy_grade || "-"}</p></div>
+          <div className="rounded border bg-slate-50 p-4"><strong>Right eye (RE/OD)</strong><p>DR: {report.right_dr_grade || "-"}</p><p>Maculopathy: {report.right_maculopathy_grade || "-"}</p></div>
+          <div className="rounded border bg-slate-50 p-4"><strong>Left eye (LE/OS)</strong><p>DR: {report.left_dr_grade || "-"}</p><p>Maculopathy: {report.left_maculopathy_grade || "-"}</p></div>
         </div>
         <p className="mt-4"><strong>Outcome:</strong> {report.urgency_outcome?.replaceAll("_", " ") || "-"}</p>
         <p className="mt-2"><strong>Recommendation:</strong> {report.recommendation || "-"}</p>

@@ -7,7 +7,7 @@ export type PatientQuery = {
   search?: string;
   source?: PatientSourceFilter;
   hospitalId?: number | string | null;
-  diabetic?: "all" | "yes" | "no";
+  diabetic?: "all" | "yes" | "no" | "recorded_yes";
   ordering?: "name" | "-name" | "created_at" | "-created_at" | "patient_id" | "-patient_id";
 };
 
