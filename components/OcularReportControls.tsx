@@ -44,6 +44,8 @@ export default function OcularReportControls({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [editingCorrection, setEditingCorrection] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
 
   useEffect(() => {
     setForm({
@@ -114,7 +116,7 @@ export default function OcularReportControls({
   }
 
   async function openCorrection() {
-    const reason = window.prompt("Enter the clinical reason for correction")?.trim();
+    const reason = correctionReason.trim();
     if (!reason || !assessment?.current_version) return;
     setSaving(true);
     setError("");
@@ -129,6 +131,8 @@ export default function OcularReportControls({
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to open a correction.");
       onSaved(data);
+      setEditingCorrection(false);
+      setCorrectionReason("");
       setMessage("Correction draft opened.");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to open a correction.");
@@ -283,12 +287,27 @@ export default function OcularReportControls({
           </a>
         ))}
         {assessment.report_status === "issued" && assessment.current_version && (
-          <button type="button" disabled={saving} onClick={() => void openCorrection()}
+          <button type="button" disabled={saving} onClick={() => setEditingCorrection(true)}
             className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
             Open correction
           </button>
         )}
       </div>
+      {editingCorrection && (
+        <div className="space-y-2 rounded border p-3">
+          <label className="block text-sm font-medium">
+            Clinical reason for correction
+            <textarea value={correctionReason} maxLength={1000} disabled={saving}
+              onChange={(event) => setCorrectionReason(event.target.value)} className="mt-1 w-full rounded border p-2" />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" disabled={saving || !correctionReason.trim()} onClick={() => void openCorrection()}
+              className="rounded border px-3 py-1 disabled:opacity-50">Open correction draft</button>
+            <button type="button" disabled={saving} onClick={() => setEditingCorrection(false)}
+              className="rounded border px-3 py-1">Cancel</button>
+          </div>
+        </div>
+      )}
       {message ? <p className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
     </div>
