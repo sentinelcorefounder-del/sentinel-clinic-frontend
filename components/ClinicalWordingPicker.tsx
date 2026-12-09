@@ -5,7 +5,7 @@ import { useState } from "react";
 type Pathway = "diabetic" | "targeted" | "ocular";
 type Phrase = readonly [code: string, wording: string];
 
-export const CLINICAL_WORDING_VERSION = "clinical-wording-v1";
+export const CLINICAL_WORDING_VERSION = "clinical-wording-v2";
 
 const findings: readonly Phrase[] = [
   ["not_assessed", "This area was not assessed."],
@@ -18,16 +18,24 @@ const pathwayFindings: Record<Pathway, readonly Phrase[]> = {
     ["ungradable", "The retinal image is ungradable."],
     ["retinal_haemorrhage", "Retinal haemorrhage was observed."],
     ["retinal_exudate", "Retinal exudate was observed."],
+    ["cotton_wool_spot", "A cotton-wool spot was observed."],
+    ["macula_not_gradable", "The macula could not be graded from the available image."],
   ],
   targeted: [
     ["disc_haemorrhage", "Optic disc haemorrhage was observed."],
     ["rim_thinning_notching", "Optic disc rim thinning or notching was observed."],
     ["unreliable_field", "The recorded visual field was unreliable."],
+    ["asymmetrical_cupping", "Asymmetrical optic-disc cupping was observed."],
+    ["av_nicking", "Arteriovenous nicking was observed."],
+    ["limited_fundus", "The available fundus image was significantly limited."],
   ],
   ocular: [
     ["disc_haemorrhage", "Optic disc haemorrhage was observed."],
     ["retinal_haemorrhage", "Retinal haemorrhage was observed."],
     ["unreliable_field", "The recorded visual field was unreliable."],
+    ["anterior_not_examined", "The anterior segment was not examined."],
+    ["tonometry_not_recorded", "An intraocular pressure measurement was not recorded."],
+    ["oct_not_performed", "OCT was not performed."],
   ],
 };
 
