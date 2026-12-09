@@ -1,5 +1,7 @@
 "use client";
 
+import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -439,6 +441,16 @@ export default function ReportForm({
             disabled={!isEditable}
           />
         </label>
+        <ClinicalWordingPicker pathway="diabetic" kind="management" disabled={!isEditable} onInsert={(wording) =>
+          setFormData((current) => ({ ...current, recommendation: appendClinicalWording(current.recommendation, wording) }))
+        } />
+        <ClinicalWordingPicker pathway="diabetic" kind="finding" disabled={!isEditable} onInsert={(wording) =>
+          setFormData((current) => ({
+            ...current,
+            final_clinical_summary: appendClinicalWording(current.final_clinical_summary, wording),
+            clinical_summary_overridden: true,
+          }))
+        } />
         <textarea name="recommendation" value={formData.recommendation} onChange={handleChange} placeholder="Recommendation" className="w-full rounded border p-3" rows={4} disabled={!isEditable} />
         <label className="block">
           <span className="mb-1 block text-sm font-medium">

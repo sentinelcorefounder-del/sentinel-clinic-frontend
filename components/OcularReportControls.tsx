@@ -1,10 +1,13 @@
 "use client";
 
+import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
+
 import { eyeDisplayOrder } from "@/lib/laterality";
 
 import { useEffect, useState } from "react";
 
 import { getOcularAssessmentPdfUrl, updateOcularAssessment } from "@/lib/api";
+import { ensureCsrf } from "@/lib/auth";
 import type { OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
 import type { ImageUpload } from "@/types/upload";
 
@@ -110,6 +113,30 @@ export default function OcularReportControls({
     }
   }
 
+  async function openCorrection() {
+    const reason = window.prompt("Enter the clinical reason for correction")?.trim();
+    if (!reason || !assessment?.current_version) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { csrfToken } = await ensureCsrf();
+      const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const response = await fetch(`${base}/api/encounters/${encounterId}/ocular-assessment/correction/`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ reason, expected_version: assessment.current_version }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Unable to open a correction.");
+      onSaved(data);
+      setMessage("Correction draft opened.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to open a correction.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div>
@@ -140,6 +167,12 @@ export default function OcularReportControls({
               <textarea rows={3} disabled={reportLocked} value={form[field]} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))} className="mt-1 w-full rounded border px-3 py-2 text-sm" />
             </label>
           ))}
+          <ClinicalWordingPicker pathway="ocular" kind="finding" disabled={reportLocked} onInsert={(wording) =>
+            setForm((current) => ({ ...current, impression: appendClinicalWording(current.impression, wording) }))
+          } />
+          <ClinicalWordingPicker pathway="ocular" kind="management" disabled={reportLocked} onInsert={(wording) =>
+            setForm((current) => ({ ...current, management_plan: appendClinicalWording(current.management_plan, wording) }))
+          } />
           <label className="md:col-span-2">
             <span className="text-sm font-medium">Outcome / urgency</span>
             <select disabled={reportLocked} value={form.management_outcome} onChange={(event) => setForm((current) => ({ ...current, management_outcome: event.target.value }))} className="mt-1 w-full rounded border px-3 py-2 text-sm">
@@ -238,13 +271,23 @@ export default function OcularReportControls({
         <button type="button" disabled={saving || reportLocked || unavailableAttachments} onClick={() => void save()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
           {saving ? "Saving..." : "Save report"}
         </button>
-        <button
-          type="button"
-          onClick={() => window.open(getOcularAssessmentPdfUrl(encounterId), "_blank", "noopener,noreferrer")}
-          className="rounded-lg border border-blue-700 px-4 py-2 font-semibold text-blue-700"
-        >
-          {assessment.completed_at ? "Open current report PDF" : "Preview draft report PDF"}
-        </button>
+        {(["patient", "clinician"] as const).map((audience) => (
+          <a
+            key={audience}
+            href={`${getOcularAssessmentPdfUrl(encounterId)}?report_format=${audience}${reportLocked ? "" : "&preview=1"}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg border border-blue-700 px-4 py-2 font-semibold text-blue-700"
+          >
+            {reportLocked ? "Open" : "Preview saved draft"} {audience} PDF
+          </a>
+        ))}
+        {assessment.report_status === "issued" && assessment.current_version && (
+          <button type="button" disabled={saving} onClick={() => void openCorrection()}
+            className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
+            Open correction
+          </button>
+        )}
       </div>
       {message ? <p className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}

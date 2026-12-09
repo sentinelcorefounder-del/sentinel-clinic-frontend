@@ -1,5 +1,7 @@
 "use client";
 
+import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
+
 import { eyeDisplayOrder } from "@/lib/laterality";
 
 import { useEffect, useState } from "react";
@@ -139,6 +141,12 @@ export default function EyeHealthScreeningReportForm({encounterId,uploads,invest
     <section className="space-y-3 rounded border p-4"><h4 className="font-semibold">Right/left visual-field observations</h4><div className="grid gap-4 md:grid-cols-2">{(["right","left"] as const).map((eye)=><div key={eye} className="space-y-2"><h5 className="font-medium capitalize">{eye} eye</h5><Select label="Reliability" value={form.structured_findings[eye].visual_field_reliability} items={choices.reliability} disabled={locked} onChange={(v)=>setEye(eye,"visual_field_reliability",v)}/><Select label="Observed result" value={form.structured_findings[eye].visual_field_result} items={choices.field} disabled={locked} onChange={(v)=>setEye(eye,"visual_field_result",v)}/><Select label="Glaucoma hemifield test" value={form.structured_findings[eye].ght} items={choices.ght} disabled={locked} onChange={(v)=>setEye(eye,"ght",v)}/>{(["cup_to_disc_ratio","vfi","other_machine_values"] as const).map((key)=><input key={key} disabled={locked} value={form.structured_findings[eye][key]} onChange={(e)=>setEye(eye,key,e.target.value)} className="w-full rounded border p-2 text-sm" placeholder={key.replaceAll("_"," ")}/>)}</div>)}</div></section>
     <section className="grid gap-3 rounded border p-4 md:grid-cols-3"><Select label="Eye-pressure interpretation" value={form.structured_findings.iop_interpretation} items={choices.iop} disabled={locked} onChange={(v)=>setFinding("iop_interpretation",v)}/><Select label="Visual-acuity interpretation" value={form.structured_findings.visual_acuity_interpretation} items={choices.va} disabled={locked} onChange={(v)=>setFinding("visual_acuity_interpretation",v)}/><Select label="Clinical interpretation" value={form.structured_findings.clinical_interpretation} items={choices.interpretation} disabled={locked} onChange={(v)=>setFinding("clinical_interpretation",v)}/></section>
     <button type="button" disabled={locked||busy} onClick={()=>void save(true)} className="rounded border px-4 py-2 font-semibold">Regenerate suggested wording</button>
+    <ClinicalWordingPicker pathway="targeted" kind="finding" disabled={locked} onInsert={(wording) =>
+      setForm((current) => ({ ...current, clinical_summary: appendClinicalWording(current.clinical_summary, wording) }))
+    } />
+    <ClinicalWordingPicker pathway="targeted" kind="management" disabled={locked} onInsert={(wording) =>
+      setForm((current) => ({ ...current, advice: appendClinicalWording(current.advice, wording) }))
+    } />
     <label className="block text-sm font-medium">Clinician-confirmed clinical summary<textarea disabled={locked} value={form.clinical_summary} onChange={(e)=>setForm({...form,clinical_summary:e.target.value})} rows={7} className="mt-1 w-full rounded border p-2"/><span className="text-xs text-slate-500">Regeneration is explicit and replaces this box; ordinary selection changes never overwrite your edits.</span></label>
     <label className="block text-sm font-medium">Outcome<select disabled={locked} value={form.outcome} onChange={(e)=>setForm({...form,outcome:e.target.value})} className="mt-1 w-full rounded border p-2"><option value="">Select clinician-confirmed outcome</option>{outcomes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     <fieldset disabled={locked} className="space-y-2"><legend className="text-sm font-medium">Suggested next steps</legend>{adviceSuggestions.map((item)=><label key={item} className="flex gap-2 text-sm"><input type="checkbox" checked={form.selected_advice.includes(item)} onChange={(e)=>setForm((current)=>({...current,selected_advice:e.target.checked?[...current.selected_advice,item]:current.selected_advice.filter((value)=>value!==item),advice:e.target.checked?[current.advice,item].filter(Boolean).join("\n"):current.advice}))}/>{item}</label>)}</fieldset>
