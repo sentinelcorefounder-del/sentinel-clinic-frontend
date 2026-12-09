@@ -1,6 +1,6 @@
 "use client";
 
-import { eyeDisplayOrder } from "@/lib/laterality";
+import { eyeDisplayLabel, eyeDisplayOrder } from "@/lib/laterality";
 
 import { useEffect, useState } from "react";
 
@@ -208,8 +208,8 @@ export default function OcularInvestigationsAIReview({
         </select>
         <select className="rounded border px-3 py-2" value={form.laterality}
           onChange={(e) => setForm({ ...form, laterality: e.target.value })}>
-          <option value="right">Right eye</option>
-          <option value="left">Left eye</option>
+          <option value="right">{eyeDisplayLabel("right")}</option>
+          <option value="left">{eyeDisplayLabel("left")}</option>
           <option value="both">Both eyes</option>
           <option value="not_applicable">Not applicable</option>
         </select>
@@ -257,7 +257,7 @@ export default function OcularInvestigationsAIReview({
                 rel="noreferrer"
                 className="rounded border border-blue-200 bg-white p-3 text-sm text-blue-800 underline"
               >
-                {upload.eye_laterality.replaceAll("_", " ")} fundus photograph
+                {eyeDisplayLabel(upload.eye_laterality)} fundus photograph
                 {upload.image_quality ? ` · ${upload.image_quality}` : ""}
               </a>
             ))}
@@ -275,7 +275,7 @@ export default function OcularInvestigationsAIReview({
             <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded border p-3 text-sm">
               <div>
                 <p className="font-semibold">{item.investigation_id} · {item.investigation_type.replaceAll("_", " ")}</p>
-                <p>{item.laterality} · {item.test_type || "Test type not recorded"} · {item.reliability}</p>
+                <p>{eyeDisplayLabel(item.laterality)} · {item.test_type || "Test type not recorded"} · {item.reliability}</p>
                 <a className="text-blue-700 underline" href={item.file} target="_blank" rel="noreferrer">
                   Open {item.original_filename || "file"}
                 </a>

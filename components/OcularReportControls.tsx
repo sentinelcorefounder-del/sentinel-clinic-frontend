@@ -3,7 +3,7 @@
 import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
 import StructuredFindingsFields from "@/components/StructuredFindingsFields";
 
-import { eyeDisplayOrder } from "@/lib/laterality";
+import { eyeDisplayLabel, eyeDisplayOrder } from "@/lib/laterality";
 
 import { useState } from "react";
 import OcularDraftConflict from "@/components/OcularDraftConflict";
@@ -214,10 +214,10 @@ export default function OcularReportControls({
             {[
               ...fundusUploads.filter((item) => availableFundus.has(item.id))
                 .sort((a, b) => eyeDisplayOrder(a.eye_laterality) - eyeDisplayOrder(b.eye_laterality))
-                .map((item) => ({ id: item.id, kind: "fundus" as const, label: `Fundus photograph — ${item.eye_laterality}` })),
+                .map((item) => ({ id: item.id, kind: "fundus" as const, label: `Fundus photograph — ${eyeDisplayLabel(item.eye_laterality)}` })),
               ...[...ocularInvestigations]
                 .sort((a, b) => eyeDisplayOrder(a.laterality) - eyeDisplayOrder(b.laterality))
-                .map((item) => ({ id: item.id, kind: "investigation" as const, label: `${item.investigation_type.replaceAll("_", " ")} — ${item.laterality}` })),
+                .map((item) => ({ id: item.id, kind: "investigation" as const, label: `${item.investigation_type.replaceAll("_", " ")} — ${eyeDisplayLabel(item.laterality)}` })),
             ].map((item) => {
               const field = item.kind === "fundus" ? "selected_fundus_upload_ids" : "selected_ocular_investigation_ids";
               const selected = form[field].includes(item.id);
