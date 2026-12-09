@@ -103,7 +103,7 @@ export default function OcularReportControls({
     }
   }
 
-  async function openCorrection() {
+  async function openCorrection(requestAmendment = false) {
     const reason = correctionReason.trim();
     if (!reason || !assessment?.current_version) return;
     setSaving(true);
@@ -114,14 +114,14 @@ export default function OcularReportControls({
       const response = await fetch(`${base}/api/encounters/${encounterId}/ocular-assessment/correction/`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
-        body: JSON.stringify({ reason, expected_version: assessment.current_version }),
+        body: JSON.stringify({ reason, expected_version: assessment.current_version, request_amendment: requestAmendment }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to open a correction.");
-      onSaved(data);
+      if (!requestAmendment) onSaved(data);
       setEditingCorrection(false);
       setCorrectionReason("");
-      setMessage("Correction draft opened.");
+      setMessage(requestAmendment ? "Amendment request recorded for review." : "Correction draft opened.");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to open a correction.");
     } finally {
@@ -298,6 +298,8 @@ export default function OcularReportControls({
           <div className="flex gap-2">
             <button type="button" disabled={saving || !correctionReason.trim()} onClick={() => void openCorrection()}
               className="rounded border px-3 py-1 disabled:opacity-50">Open correction draft</button>
+            <button type="button" disabled={saving || !correctionReason.trim()} onClick={() => void openCorrection(true)}
+              className="rounded border px-3 py-1 disabled:opacity-50">Request formal amendment</button>
             <button type="button" disabled={saving} onClick={() => setEditingCorrection(false)}
               className="rounded border px-3 py-1">Cancel</button>
           </div>
