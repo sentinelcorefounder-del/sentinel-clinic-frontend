@@ -96,6 +96,14 @@ export type Encounter = {
   ocular_assessment?: OcularDiagnosticAssessment | null;
 };
 
+export type StructuredFindings = Record<string, Record<string, string>>;
+
+export type FindingsCatalogue = {
+  version: string;
+  scopes: [code: string, label: string][];
+  categories: [code: string, label: string, choices: [code: string, label: string][]][];
+};
+
 export type OcularDiagnosticAssessment = {
   id: number;
   encounter: number;
@@ -110,6 +118,8 @@ export type OcularDiagnosticAssessment = {
   fundus_findings: string;
   visual_field_summary: string;
   tonometry_summary: string;
+  structured_findings?: StructuredFindings;
+  findings_catalogue?: FindingsCatalogue;
   impression: string;
   management_plan: string;
   management_outcome: string;

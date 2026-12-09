@@ -1,6 +1,7 @@
 "use client";
 
 import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
+import StructuredFindingsFields from "@/components/StructuredFindingsFields";
 
 import { eyeDisplayOrder } from "@/lib/laterality";
 
@@ -35,6 +36,7 @@ export default function OcularReportControls({
     fundus_findings: assessment?.fundus_findings || "",
     visual_field_summary: assessment?.visual_field_summary || "",
     tonometry_summary: assessment?.tonometry_summary || "",
+    structured_findings: assessment?.structured_findings || {},
     impression: assessment?.impression || "",
     management_plan: assessment?.management_plan || "",
     management_outcome: assessment?.management_outcome || "",
@@ -137,6 +139,13 @@ export default function OcularReportControls({
       </div>
 
       {assessment.report_status ? <div className={`rounded-lg border p-4 text-sm ${assessment.report_status === "awaiting_ops" ? "border-blue-200 bg-blue-50 text-blue-950" : assessment.report_status === "returned_to_clinic" ? "border-amber-200 bg-amber-50 text-amber-950" : assessment.report_status === "issued" ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "bg-slate-50"}`}><strong>Report workflow:</strong> {assessment.report_status.replaceAll("_", " ")}{assessment.report_status === "awaiting_ops" ? " — signed by the clinician and awaiting Sentinel Ops review." : assessment.report_status === "returned_to_clinic" ? " — returned for clinician correction." : assessment.report_status === "issued" ? " — clinically issued." : ""}{assessment.ops_review_note ? <p className="mt-2"><strong>Ops note:</strong> {assessment.ops_review_note}</p> : null}</div> : null}
+
+      {assessment.findings_catalogue && <StructuredFindingsFields catalogue={assessment.findings_catalogue}
+        findings={form.structured_findings} disabled={reportLocked || saving}
+        onChange={(structured_findings) => setForm((current) => ({ ...current, structured_findings }))}
+        onInsertSummary={(wording) => setForm((current) => ({
+          ...current, impression: appendClinicalWording(current.impression, wording),
+        }))} />}
 
       <div className="rounded-lg border bg-white p-4">
         <h4 className="font-semibold">Clinical report composer</h4>
