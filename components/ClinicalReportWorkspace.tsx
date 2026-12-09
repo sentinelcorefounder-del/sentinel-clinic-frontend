@@ -78,6 +78,13 @@ export default function ClinicalReportWorkspace({
         </p>
       </div>
 
+      {encounter.combined_progress && (
+        <dl className="grid gap-3 rounded-lg border bg-white p-4 text-sm sm:grid-cols-3">
+          <div><dt className="font-semibold">Assessment status</dt><dd>{human(encounter.combined_progress.overall)}</dd></div>
+          <div><dt className="font-semibold">Diabetic component</dt><dd>{human(encounter.combined_progress.diabetic)}</dd></div>
+          <div><dt className="font-semibold">Targeted component</dt><dd>{human(encounter.combined_progress.targeted)}</dd></div>
+        </dl>
+      )}
       <div className="rounded-lg border bg-slate-50 p-4">
         <label className="block text-sm font-medium text-slate-800">
           Report portfolio

@@ -37,11 +37,11 @@ function pretty(value?: string) {
     : "—";
 }
 
-function ActivityTime({ value }: { value: string }) {
+function ActivityTime({ value, zone = "UTC" }: { value: string; zone?: string }) {
   return <time dateTime={value}>
     {new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-    }).format(new Date(value))} UTC
+      dateStyle: "medium", timeStyle: "short", timeZone: zone,
+    }).format(new Date(value))} {zone}
   </time>;
 }
 
@@ -111,7 +111,7 @@ function WorkingNoteEditor({ row, onSave }: {
       </button>
       {latest && (
         <div className="text-xs text-slate-600">
-          {latest.modified_by} · <ActivityTime value={latest.created_at} />
+          {latest.modified_by} · <ActivityTime value={latest.created_at} zone={row.clinical_activity?.timezone} />
         </div>
       )}
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
@@ -349,7 +349,7 @@ export default function RetinalAssessmentsPage() {
                   <td className="whitespace-nowrap p-4">
                     {row.clinical_activity ? (
                       <>
-                        <ActivityTime value={row.clinical_activity.modified_at} />
+                        <ActivityTime value={row.clinical_activity.modified_at} zone={row.clinical_activity.timezone} />
                         <div className="text-xs text-slate-600">
                           {row.clinical_activity.modified_by || "Actor unrecorded"}
                         </div>
