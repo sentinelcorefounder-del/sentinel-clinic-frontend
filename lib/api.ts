@@ -309,8 +309,14 @@ export async function correctEncounterAssessmentLocation(id: string | number, da
   return responseData;
 }
 
-export async function fetchEyeHealthReport(encounterId: string | number) {
-  const res = await fetch(`${API_URL}/reports/eye-health/encounter/${encounterId}/`, {
+export function assistedTargetedPath({ grantId, encounterId }: { grantId: number; encounterId: number }) {
+  return '/organizations/assisted-workspace/' + grantId + '/encounters/' + encounterId + '/targeted/';
+}
+
+type AssistedTargetedScope = { grantId: number; encounterId: number };
+
+export async function fetchEyeHealthReport(encounterId: string | number, scope?: AssistedTargetedScope) {
+  const res = await fetch(API_URL + (scope ? assistedTargetedPath(scope) : `/reports/eye-health/encounter/${encounterId}/`), {
     cache: "no-store", credentials: "include",
   });
   if (res.status === 404) return null;
@@ -319,8 +325,8 @@ export async function fetchEyeHealthReport(encounterId: string | number) {
   return data as import("@/types/report").EyeHealthScreeningReport;
 }
 
-export async function saveEyeHealthReport(encounterId: string | number, data: Record<string, unknown>, expectedVersion?: number) {
-  const res = await fetch(`${API_URL}/reports/eye-health/encounter/${encounterId}/`, {
+export async function saveEyeHealthReport(encounterId: string | number, data: Record<string, unknown>, expectedVersion?: number, scope?: AssistedTargetedScope) {
+  const res = await fetch(API_URL + (scope ? assistedTargetedPath(scope) : `/reports/eye-health/encounter/${encounterId}/`), {
     method: "POST", credentials: "include", headers: await getCsrfHeaders(true),
     body: JSON.stringify({ ...data, ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }) }),
   });
@@ -329,8 +335,8 @@ export async function saveEyeHealthReport(encounterId: string | number, data: Re
   return responseData as import("@/types/report").EyeHealthScreeningReport;
 }
 
-export async function previewEyeHealthReport(reportId: number, reportFormat: "patient" | "clinician") {
-  const res = await fetch(`${API_URL}/reports/eye-health/${reportId}/preview/`, {
+export async function previewEyeHealthReport(reportId: number, reportFormat: "patient" | "clinician", scope?: AssistedTargetedScope) {
+  const res = await fetch(API_URL + (scope ? assistedTargetedPath(scope) + `${reportId}/preview/` : `/reports/eye-health/${reportId}/preview/`), {
     method: "POST", credentials: "include", headers: await getCsrfHeaders(true),
     body: JSON.stringify({ report_format: reportFormat }),
   });
@@ -341,8 +347,8 @@ export async function previewEyeHealthReport(reportId: number, reportFormat: "pa
   return res.blob();
 }
 
-export async function finalizeEyeHealthReport(reportId: number, expectedVersion: number) {
-  const res = await fetch(`${API_URL}/reports/eye-health/${reportId}/finalize/`, {
+export async function finalizeEyeHealthReport(reportId: number, expectedVersion: number, scope?: AssistedTargetedScope) {
+  const res = await fetch(API_URL + (scope ? assistedTargetedPath(scope) + `${reportId}/finalize/` : `/reports/eye-health/${reportId}/finalize/`), {
     method: "POST", credentials: "include", headers: await getCsrfHeaders(true),
     body: JSON.stringify({ expected_version: expectedVersion, signoff_confirmed: true }),
   });
@@ -381,12 +387,17 @@ export async function openEyeHealthAmendment(reportId: number, expectedVersion: 
   return data as import("@/types/report").EyeHealthScreeningReport;
 }
 
+export function assistedOcularPath(grantId: number, encounterId: string | number) {
+  return "/organizations/assisted-workspace/" + grantId + "/encounters/" + encounterId + "/ocular/";
+}
+
 export async function updateOcularAssessment(
   encounterId: string | number,
-  data: any
+  data: any,
+  assistedGrantId?: number
 ) {
   const res = await fetch(
-    `${API_URL}/encounters/${encounterId}/ocular-assessment/`,
+    API_URL + (assistedGrantId ? assistedOcularPath(assistedGrantId, encounterId) : `/encounters/${encounterId}/ocular-assessment/`),
     {
       method: "PATCH",
       credentials: "include",
@@ -403,7 +414,8 @@ export async function updateOcularAssessment(
   return responseData;
 }
 
-export function getOcularAssessmentPdfUrl(encounterId: string | number) {
+export function getOcularAssessmentPdfUrl(encounterId: string | number, assistedGrantId?: number) {
+  if (assistedGrantId) return API_URL + assistedOcularPath(assistedGrantId, encounterId) + "pdf/";
   return `${API_URL}/encounters/${encounterId}/ocular-assessment/pdf/`;
 }
 

@@ -1,12 +1,23 @@
 import Link from "next/link";
 import { serverFetch } from "@/lib/server-api";
+import EyeHealthScreeningReportForm from "@/components/EyeHealthScreeningReportForm";
+import { AssistedOcularReportControls } from "@/components/OcularReportControls";
+import { assistedOcularPath } from "@/lib/api";
+import type { ImageUpload } from "@/types/upload";
+import type { OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
 
-type Grant = { id: number; clinic: string; branch: string; purpose: string; expires_at: string };
+type Grant = { id: number; clinic: string; branch: string; purpose: string; expires_at: string;
+  can_draft_reports: boolean; can_sign_reports: boolean };
 type Encounter = { id: number; encounter_id: string; encounter_date: string; programme: string; screening_status: string };
 type Measurements = { unaided: string; corrected: string; method: string; iop_before: string; iop_after: string };
 type EncounterDetail = {
+  id: number;
   reference: string; date: string; programme: string; status: string; patient_name: string; patient_reference: string;
   measurements: Record<"right" | "left", Measurements>;
+  includes_targeted: boolean;
+  includes_ocular: boolean;
+  uploads?: Pick<ImageUpload, "id" | "image_type" | "eye_laterality">[];
+  investigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality" | "test_type" | "original_filename">[];
 };
 const endpoint = "/api/organizations/assisted-workspace/";
 
@@ -21,17 +32,31 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
     const workspace: { grant: Grant; encounters?: Encounter[]; encounter?: EncounterDetail } | null = path
       ? await serverFetch(path).catch(() => null)
       : null;
+    const ocular: OcularDiagnosticAssessment | null = workspace?.encounter?.includes_ocular
+      ? await serverFetch("/api" + assistedOcularPath(workspace.grant.id, workspace.encounter.id)).catch(() => null)
+      : null;
     return <main className="space-y-4">
       <Link href="/ops/assisted-clinics" className="underline">Exit assisted workspace</Link>
       {workspace ? <>
         <header className="rounded border border-amber-300 bg-amber-50 p-4">
           <h1 className="text-xl font-bold">Assisted clinic workspace</h1>
-          <p>{workspace.grant.clinic} · {workspace.grant.branch} · Read only</p>
+          <p>{workspace.grant.clinic} · {workspace.grant.branch} · {workspace.grant.can_sign_reports
+            ? "Drafting and signing" : workspace.grant.can_draft_reports ? "Drafting" : "Read only"}</p>
           <p className="text-sm">{workspace.grant.purpose}</p>
         </header>
         {workspace.encounter ? <>
           <Link href={`/ops/assisted-clinics?grant=${workspace.grant.id}`} className="underline" prefetch={false}>Back to assessments</Link>
           <EncounterMeasurements encounter={workspace.encounter} />
+          {workspace.encounter.includes_targeted && <EyeHealthScreeningReportForm
+            key={`${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
+            encounterId={workspace.encounter.id} uploads={workspace.encounter.uploads || []}
+            investigations={workspace.encounter.investigations || []} combined={false}
+            canEdit={workspace.grant.can_draft_reports} canSign={workspace.grant.can_sign_reports} />}
+          {workspace.encounter.includes_ocular && <AssistedOcularReportControls
+            key={`ocular:${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
+            encounterId={workspace.encounter.id} assessment={ocular} fundusUploads={workspace.encounter.uploads}
+            ocularInvestigations={workspace.encounter.investigations}
+            canEdit={workspace.grant.can_draft_reports} canSign={workspace.grant.can_sign_reports} />}
         </> : <>
         <h2 className="font-semibold">Recent consented assessments</h2>
         {workspace.encounters?.length ? <ul className="divide-y rounded border bg-white">

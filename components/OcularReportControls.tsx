@@ -19,8 +19,11 @@ type Props = {
   encounterId: number;
   assessment: OcularDiagnosticAssessment | null | undefined;
   onSaved: (assessment: OcularDiagnosticAssessment) => void;
-  fundusUploads?: ImageUpload[];
-  ocularInvestigations?: OcularInvestigation[];
+  fundusUploads?: Pick<ImageUpload, "id" | "image_type" | "eye_laterality">[];
+  ocularInvestigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality" | "original_filename" | "test_type">[];
+  assistedGrantId?: number;
+  canEdit?: boolean;
+  canSign?: boolean;
 };
 
 export default function OcularReportControls({
@@ -29,6 +32,9 @@ export default function OcularReportControls({
   onSaved,
   fundusUploads = [],
   ocularInvestigations = [],
+  assistedGrantId,
+  canEdit = true,
+  canSign = false,
 }: Props) {
   const { form, setForm, patch, conflicts, acknowledge, resolveConflicts } = useOcularDraft({
     presenting_complaint: assessment?.presenting_complaint || "",
@@ -46,6 +52,7 @@ export default function OcularReportControls({
     selected_ocular_investigation_ids: assessment?.selected_ocular_investigation_ids || [],
     attachment_captions: assessment?.attachment_captions || {},
   });
+  const [signoff, setSignoff] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -61,8 +68,8 @@ export default function OcularReportControls({
     );
   }
 
-  const amendmentDraft = Boolean(assessment.amendment_request && !assessment.amendment_candidate);
-  const reportLocked = !amendmentDraft && ["awaiting_ops", "issued", "ops_approved"].includes(assessment.report_status || "");
+  const amendmentDraft = !assistedGrantId && Boolean(assessment.amendment_request && !assessment.amendment_candidate);
+  const reportLocked = !canEdit || (!amendmentDraft && ["awaiting_ops", "issued", "ops_approved"].includes(assessment.report_status || ""));
   const availableFundus = new Set(
     fundusUploads.filter((item) => item.image_type === "fundus").map((item) => item.id)
   );
@@ -95,12 +102,31 @@ export default function OcularReportControls({
       setSaving(true);
       setError("");
       setMessage("");
-      const saved = await updateOcularAssessment(encounterId, { ...patch, expected_updated_at: assessment?.updated_at });
+      const saved = await updateOcularAssessment(encounterId, { ...patch, expected_updated_at: assessment?.updated_at }, assistedGrantId);
       acknowledge(patch);
+      setSignoff(false);
       onSaved(saved);
       setMessage("Comprehensive ocular report saved.");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to save ocular report configuration.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function signAssistedReport() {
+    if (!assessment || !assistedGrantId || !canSign || !signoff) return;
+    setSaving(true);
+    setError("");
+    try {
+      const signed = await updateOcularAssessment(encounterId, {
+        expected_updated_at: assessment.updated_at, mark_complete: true,
+      }, assistedGrantId);
+      onSaved(signed);
+      setSignoff(false);
+      setMessage("Report signed.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not sign the saved report.");
     } finally {
       setSaving(false);
     }
@@ -279,10 +305,12 @@ export default function OcularReportControls({
         <button type="button" disabled={saving || reportLocked || unavailableAttachments || conflicts.length > 0} onClick={() => void save()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
           {saving ? "Saving..." : "Save report"}
         </button>
-        {(["patient", "clinician"] as const).map((audience) => (
+        {(["patient", "clinician"] as const).filter((audience) =>
+          !assistedGrantId || (reportLocked ? assessment.report_status === "issued" && audience === "clinician" : true)
+        ).map((audience) => (
           <a
             key={audience}
-            href={`${getOcularAssessmentPdfUrl(encounterId)}?report_format=${audience}${reportLocked ? "" : "&preview=1"}`}
+            href={`${getOcularAssessmentPdfUrl(encounterId, assistedGrantId)}?report_format=${audience}${reportLocked ? "" : "&preview=1"}`}
             target="_blank"
             rel="noreferrer"
             className="rounded-lg border border-blue-700 px-4 py-2 font-semibold text-blue-700"
@@ -290,15 +318,22 @@ export default function OcularReportControls({
             {reportLocked ? "Open" : "Preview saved draft"} {audience} PDF
           </a>
         ))}
+        {assistedGrantId && canSign && !reportLocked && <>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={signoff}
+            onChange={(event) => setSignoff(event.target.checked)} /> I reviewed the saved clinician PDF and confirm sign-off.</label>
+          <button type="button" className="rounded bg-slate-950 px-3 py-2 text-white"
+            disabled={saving || !signoff || Object.keys(patch).length > 0 || unavailableAttachments}
+            onClick={() => void signAssistedReport()}>Sign and finalize ocular report</button>
+        </>}
         {amendmentDraft && <p className="text-sm">Save and preview the amendment, then sign it in the clinical record.</p>}
         {amendmentDraft && <a href={`${getOcularAssessmentPdfUrl(encounterId)}?report_format=patient`}
           target="_blank" rel="noreferrer" className="rounded border px-4 py-2 font-semibold">Open current issued patient PDF</a>}
         {assessment.amendment_candidate && <p className="text-sm">Signed amendment awaiting independent review.</p>}
-        {(assessment.amendment_request || requestedAmendmentId) && (
+        {!assistedGrantId && (assessment.amendment_request || requestedAmendmentId) && (
           <button type="button" disabled={saving} onClick={() => setEditingCorrection(true)}
             className="rounded border px-3 py-1 disabled:opacity-50">Amendment actions</button>
         )}
-        {assessment.report_status === "issued" && assessment.current_version && !assessment.amendment_request && (
+        {!assistedGrantId && assessment.report_status === "issued" && assessment.current_version && !assessment.amendment_request && (
           <button type="button" disabled={saving} onClick={() => setEditingCorrection(true)}
             className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
             Open correction
@@ -329,10 +364,16 @@ export default function OcularReportControls({
         </div>
       )}
       <OcularDraftConflict fields={conflicts} resolve={resolveConflicts} />
-      {assessment.report_status === "issued" && assessment.current_version && <VerifiedPatientDelivery
+      {!assistedGrantId && assessment.report_status === "issued" && assessment.current_version && <VerifiedPatientDelivery
         key={assessment.current_version} encounterId={encounterId} pathway="ocular" versions={{ ocular: assessment.current_version }} />}
       {message ? <p className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
     </div>
   );
+}
+
+
+export function AssistedOcularReportControls({ assessment, ...props }: Omit<Props, "onSaved">) {
+  const [current, setCurrent] = useState(assessment);
+  return <OcularReportControls {...props} assessment={current} onSaved={setCurrent} />;
 }
