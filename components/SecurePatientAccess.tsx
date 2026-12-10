@@ -36,18 +36,18 @@ export default function SecurePatientAccess({ encounterId, pathway, versions }: 
     setLinks(data.links);
   }
 
-  async function change(method: "POST" | "DELETE", id?: number) {
+  async function change(method: "POST" | "PATCH" | "DELETE", id?: number) {
     setBusy(true);
     setError("");
-    setCode("");
+    if (method !== "PATCH") setCode("");
     try {
       const { csrfToken } = await ensureCsrf();
-      const response = await fetch(id ? `${endpoint}?id=${id}` : endpoint, {
+      const response = await fetch(method === "DELETE" ? `${endpoint}?id=${id}` : endpoint, {
         method, credentials: "include",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
         body: method === "POST" ? JSON.stringify({
           pathway, versions, recipient: email.trim(), recipient_confirmed: verified, consent_confirmed: verified,
-        }) : undefined,
+        }) : method === "PATCH" ? JSON.stringify({ id }) : undefined,
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
@@ -91,6 +91,8 @@ export default function SecurePatientAccess({ encounterId, pathway, versions }: 
         link.submitted_at ? "Email submitted" : "Email not submitted";
       return <li key={link.id}>
         {state} · {Object.entries(link.versions).map(([kind, version]) => `${kind} version ${version}`).join(", ")}
+        {!expired && !link.revoked_at && !link.submitted_at && <button type="button" className="ml-2 underline" disabled={busy}
+          onClick={() => void change("PATCH", link.id)}>Retry email</button>}
         {!expired && !link.revoked_at && <button type="button" className="ml-2 underline" disabled={busy}
           onClick={() => void change("DELETE", link.id)}>Revoke link</button>}
       </li>;
