@@ -159,6 +159,8 @@ export type EyeHealthScreeningReport = {
   selected_visual_field_investigation_ids: number[];
   selected_ocular_investigation_ids: number[];
   status: "draft" | "finalized";
+  amendment_request?: number | null;
+  amendment_candidate?: number | null;
   previewed_at: string | null;
   lock_version: number;
   clean_pdf_ready: boolean;

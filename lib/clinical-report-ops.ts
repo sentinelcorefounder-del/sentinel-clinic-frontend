@@ -40,12 +40,20 @@ export async function decideOpsReportAmendment(pathway: "ocular" | "eye-health",
 }
 
 export async function reviewOpsOcularReplacement(encounterId: string | number, versionId: number, decision: "issue" | "return", reason: string) {
-  return json(await fetch(`${API_BASE}/api/ops/clinical-reports/ocular/${encounterId}/amendment-release/`, {
+  return reviewOpsReportReplacement("ocular", encounterId, versionId, decision, reason);
+}
+
+export async function reviewOpsReportReplacement(pathway: "ocular" | "eye-health", reportId: string | number, versionId: number, decision: "issue" | "return", reason: string) {
+  return json(await fetch(`${API_BASE}/api/ops/clinical-reports/${pathway}/${reportId}/amendment-release/`, {
     method: "POST", credentials: "include", headers: await headers(),
     body: JSON.stringify({ candidate_version: versionId, decision, reason }),
   }), "Unable to review the signed amendment.");
 }
 
 export function opsOcularReplacementReviewUrl(encounterId: string | number, versionId: number) {
-  return `${API_BASE}/api/ops/clinical-reports/ocular/${encounterId}/amendment-release/?candidate_version=${versionId}`;
+  return opsReportReplacementReviewUrl("ocular", encounterId, versionId);
+}
+
+export function opsReportReplacementReviewUrl(pathway: "ocular" | "eye-health", reportId: string | number, versionId: number) {
+  return `${API_BASE}/api/ops/clinical-reports/${pathway}/${reportId}/amendment-release/?candidate_version=${versionId}`;
 }

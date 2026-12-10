@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { decideOpsReportAmendment, fetchOpsEyeHealthReport, reviewOpsEyeHealthReport } from "@/lib/clinical-report-ops";
+import { decideOpsReportAmendment, fetchOpsEyeHealthReport, opsReportReplacementReviewUrl, reviewOpsEyeHealthReport, reviewOpsReportReplacement } from "@/lib/clinical-report-ops";
 
 export default function OpsEyeHealthReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const [id, setId] = useState(""); const [data, setData] = useState<any>(null); const [note, setNote] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
@@ -20,6 +20,21 @@ export default function OpsEyeHealthReviewPage({ params }: { params: Promise<{ i
       setAmendmentReason("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Amendment decision could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function decideReplacement(decision: "issue" | "return") {
+    const candidate = data.amendment_candidate;
+    if (!candidate || !amendmentReason.trim()) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await reviewOpsReportReplacement("eye-health", id, candidate.id, decision, amendmentReason.trim());
+      await load(id);
+      setAmendmentReason("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Replacement review could not be saved.");
     } finally {
       setBusy(false);
     }
@@ -44,6 +59,23 @@ export default function OpsEyeHealthReviewPage({ params }: { params: Promise<{ i
             onClick={() => void decideAmendment("approved")}>Approve amendment</button>
           <button type="button" className="rounded border px-3 py-2" disabled={busy || !amendmentReason.trim()}
             onClick={() => void decideAmendment("rejected")}>Reject amendment</button>
+        </div>
+      </>}
+    </Card>}
+    {data.amendment_candidate && <Card title="Signed replacement awaiting independent review">
+      <JsonClinicalSnapshot snapshot={data.amendment_candidate.snapshot} />
+      {data.amendment_candidate.can_review && <>
+        <a href={opsReportReplacementReviewUrl("eye-health", id, data.amendment_candidate.id)} target="_blank" rel="noreferrer"
+          className="inline-block underline">Open signed replacement PDF</a>
+        <label className="block">Review reason
+          <textarea className="mt-1 block w-full rounded border p-2" maxLength={1000}
+            value={amendmentReason} onChange={(event) => setAmendmentReason(event.target.value)} disabled={busy} />
+        </label>
+        <div className="flex gap-2">
+          <button type="button" className="rounded border px-3 py-2" disabled={busy || !amendmentReason.trim()}
+            onClick={() => void decideReplacement("issue")}>Authorise and issue replacement</button>
+          <button type="button" className="rounded border px-3 py-2" disabled={busy || !amendmentReason.trim()}
+            onClick={() => void decideReplacement("return")}>Return replacement for edits</button>
         </div>
       </>}
     </Card>}

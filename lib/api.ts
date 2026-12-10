@@ -371,6 +371,16 @@ export async function requestEyeHealthAmendment(reportId: number, expectedVersio
   return data.amendment_request_id as number;
 }
 
+export async function openEyeHealthAmendment(reportId: number, expectedVersion: number) {
+  const response = await fetch(`${API_URL}/reports/eye-health/${reportId}/correction/`, {
+    method: "POST", credentials: "include", headers: await getCsrfHeaders(true),
+    body: JSON.stringify({ expected_version: expectedVersion, open_approved_amendment: true }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(formatApiError(data, "Unable to open the approved amendment."));
+  return data as import("@/types/report").EyeHealthScreeningReport;
+}
+
 export async function updateOcularAssessment(
   encounterId: string | number,
   data: any

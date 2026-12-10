@@ -60,7 +60,7 @@ export type Encounter = {
   can_edit_working_note?: boolean;
   report_progress?: Record<string, { status: string; outcome: string; delivery: string }> | null;
   clinical_activity?: { modified_at: string; modified_by: string | null; timezone?: string } | null;
-  combined_progress?: { overall: string; diabetic: string; targeted: string } | null;
+  combined_progress?: { overall: string; diabetic: string; targeted: string; targeted_amendment?: string | null } | null;
   encounter_date: string;
   encounter_type: string;
   programme: AssessmentProgramme;
