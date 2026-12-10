@@ -36,8 +36,11 @@ type Props = {
   } | null;
   onReportSaved?: () => Promise<void> | void;
   programme?: string;
-  fundusUploads?: ImageUpload[];
-  ocularInvestigations?: OcularInvestigation[];
+  fundusUploads?: Pick<ImageUpload, "id" | "image_type" | "eye_laterality">[];
+  assistedGrantId?: number;
+  canDraftAssisted?: boolean;
+  canSignAssisted?: boolean;
+  ocularInvestigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality">[];
 };
 
 const CLINICAL_REPORT_ROLES = ["optometrist", "reviewer"];
@@ -101,7 +104,11 @@ export default function ReportForm({
   programme,
   fundusUploads = [],
   ocularInvestigations = [],
+  assistedGrantId,
+  canDraftAssisted = false,
+  canSignAssisted = false,
 }: Props) {
+  const scope = assistedGrantId ? { grantId: assistedGrantId, encounterId } : undefined;
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -184,9 +191,9 @@ export default function ReportForm({
 
   const isExisting = !!report?.id;
   const hasClinicalRole = Boolean(currentUser?.roles?.some((role) => CLINICAL_REPORT_ROLES.includes(role)));
-  const amendmentDraft = Boolean(report?.amendment_request && !report.amendment_candidate);
-  const isEditable = hasClinicalRole && (!report || amendmentDraft || ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || ""));
-  const canSubmit = hasClinicalRole && !!report && ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || "");
+  const amendmentDraft = !scope && Boolean(report?.amendment_request && !report.amendment_candidate);
+  const isEditable = (!scope || canDraftAssisted) && hasClinicalRole && (!report || amendmentDraft || ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || ""));
+  const canSubmit = (!scope || canSignAssisted) && hasClinicalRole && !!report && ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || "");
 
   async function amendReport(action: "request" | "open" | "withdraw" | "sign") {
     if (!report) return;
@@ -280,8 +287,8 @@ export default function ReportForm({
         ...(isExisting ? { expected_version: report!.lock_version } : {}),
       };
       const saved = isExisting
-        ? await updateReport(report!.id, payload)
-        : await createReport(payload);
+        ? await updateReport(report!.id, payload, scope)
+        : await createReport(payload, scope);
       setReport(saved);
       setMessageType("success");
       setMessage(isExisting ? "Report saved successfully." : "Report created successfully.");
@@ -305,7 +312,8 @@ export default function ReportForm({
       setSubmittingToOps(true);
       const isResubmission = ["returned_to_clinic", "ops_rejected"].includes(report.report_status);
       if (isResubmission && !resubmissionNote.trim()) throw new Error("A resubmission note is required.");
-      const response = await submitReportToOps(report.id, report.lock_version, resubmissionNote);
+      if (scope && !window.confirm("Sign the saved clinician report and submit it for independent review?")) return;
+      const response = await submitReportToOps(report.id, report.lock_version, resubmissionNote, scope);
       setReport((current) => current ? { ...current, report_status: response.report_status || "submitted_to_ops", lock_version: response.lock_version ?? current.lock_version } : current);
       setMessageType("success");
       setMessage("Report submitted to Ops successfully.");
@@ -362,7 +370,8 @@ export default function ReportForm({
       const response = await clinicIssueReport(
         report.id,
         signature,
-        report.lock_version
+        report.lock_version,
+        scope
       );
 
       setReport(
@@ -605,7 +614,7 @@ export default function ReportForm({
             </button>
           ) : null}
 
-          {report?.report_status === "issued" && hasClinicalRole && <>
+          {!scope && report?.report_status === "issued" && hasClinicalRole && <>
             {!report.amendment_request && <>
               <button type="button" disabled={loading} onClick={() => void amendReport("request")} className="rounded border px-4 py-2">Request formal amendment</button>
               <button type="button" disabled={loading} onClick={() => void amendReport("open")} className="rounded border px-4 py-2">Open approved amendment</button>
@@ -618,21 +627,21 @@ export default function ReportForm({
 
           {report?.id && isEditable && hasClinicalRole ? (
             <>
-              <a href={`${getReportPdfUrl(report.id, "clinician")}&preview=1`} target="_blank" rel="noreferrer"
+              <a href={`${getReportPdfUrl(report.id, "clinician", scope)}&preview=1`} target="_blank" rel="noreferrer"
                 className="rounded-lg border border-blue-600 bg-white px-5 py-3 font-semibold text-blue-700">
                 Preview saved clinician PDF
               </a>
-              <a href={`${getReportPdfUrl(report.id, "patient")}&preview=1`} target="_blank" rel="noreferrer"
+              <a href={`${getReportPdfUrl(report.id, "patient", scope)}&preview=1`} target="_blank" rel="noreferrer"
                 className="rounded-lg border border-blue-600 bg-white px-5 py-3 font-semibold text-blue-700">
                 Preview saved patient PDF
               </a>
             </>
-          ) : report?.id ? (
+          ) : report?.id && (!scope || report.report_status === "issued") ? (
           <button
             type="button"
             onClick={() =>
               window.open(
-                getReportPdfUrl(report.id),
+                getReportPdfUrl(report.id, "clinician", scope),
                 "_blank",
                 "noopener,noreferrer"
               )
@@ -669,7 +678,7 @@ export default function ReportForm({
             </button>
           ) : null}
         </div>
-        {report?.report_status === "issued" && report.issued_version && <VerifiedPatientDelivery
+        {!scope && report?.report_status === "issued" && report.issued_version && <VerifiedPatientDelivery
           key={report.issued_version} encounterId={encounterId} pathway="diabetic" versions={{ diabetic: report.issued_version }} />}
         {report?.versions?.length ? <section className="rounded-lg border p-4"><h3 className="font-semibold">Clinical version history</h3><div className="mt-3 space-y-2">{report.versions.map((version) => <div key={version.id} className="rounded border bg-slate-50 p-3 text-sm"><p className="font-semibold">Version {version.version_number} · {version.purpose.replaceAll("_", " ")}</p><p>{version.editor_display} · {version.created_at}</p>{version.correction_note ? <p className="mt-1 whitespace-pre-wrap text-slate-700">{version.correction_note}</p> : null}{version.legacy_pdf_unbound ? <p className="mt-1 text-amber-800">Legacy issued record: no exact historical PDF bytes are bound.</p> : null}</div>)}</div></section> : null}
       </form>

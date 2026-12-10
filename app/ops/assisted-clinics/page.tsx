@@ -2,9 +2,11 @@ import Link from "next/link";
 import { serverFetch } from "@/lib/server-api";
 import EyeHealthScreeningReportForm from "@/components/EyeHealthScreeningReportForm";
 import { AssistedOcularReportControls } from "@/components/OcularReportControls";
-import { assistedOcularPath } from "@/lib/api";
+import ReportForm from "@/components/ReportForm";
+import { assistedDiabeticPath, assistedOcularPath } from "@/lib/api";
 import type { ImageUpload } from "@/types/upload";
-import type { OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
+import type { FindingsCatalogue, OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
+import type { StructuredReport } from "@/types/report";
 
 type Grant = { id: number; clinic: string; branch: string; purpose: string; expires_at: string;
   can_draft_reports: boolean; can_sign_reports: boolean };
@@ -16,6 +18,10 @@ type EncounterDetail = {
   measurements: Record<"right" | "left", Measurements>;
   includes_targeted: boolean;
   includes_ocular: boolean;
+  includes_diabetic: boolean;
+  patient_id: number;
+  workflow_route: "clinic_managed" | "sentinel_managed";
+  diabetic_findings_catalogue: FindingsCatalogue | null;
   uploads?: Pick<ImageUpload, "id" | "image_type" | "eye_laterality">[];
   investigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality" | "test_type" | "original_filename">[];
 };
@@ -35,6 +41,9 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
     const ocular: OcularDiagnosticAssessment | null = workspace?.encounter?.includes_ocular
       ? await serverFetch("/api" + assistedOcularPath(workspace.grant.id, workspace.encounter.id)).catch(() => null)
       : null;
+    const diabetic: StructuredReport[] | null = workspace?.encounter?.includes_diabetic
+      ? await serverFetch("/api" + assistedDiabeticPath({ grantId: workspace.grant.id, encounterId: workspace.encounter.id })).catch(() => null)
+      : null;
     return <main className="space-y-4">
       <Link href="/ops/assisted-clinics" className="underline">Exit assisted workspace</Link>
       {workspace ? <>
@@ -47,11 +56,26 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
         {workspace.encounter ? <>
           <Link href={`/ops/assisted-clinics?grant=${workspace.grant.id}`} className="underline" prefetch={false}>Back to assessments</Link>
           <EncounterMeasurements encounter={workspace.encounter} />
+          {workspace.encounter.includes_diabetic && (diabetic ? <ReportForm
+            key={`diabetic:${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
+            encounterId={workspace.encounter.id} patientId={workspace.encounter.patient_id} patientConsentStatus="completed"
+            existingReport={diabetic[0]} workflowRoute={workspace.encounter.workflow_route} programme={workspace.encounter.programme}
+            fundusUploads={workspace.encounter.uploads} ocularInvestigations={workspace.encounter.investigations}
+            encounter={{
+              right_unaided_va: workspace.encounter.measurements.right.unaided, left_unaided_va: workspace.encounter.measurements.left.unaided,
+              right_corrected_pinhole_va: workspace.encounter.measurements.right.corrected,
+              left_corrected_pinhole_va: workspace.encounter.measurements.left.corrected,
+              diabetic_findings_catalogue: workspace.encounter.diabetic_findings_catalogue,
+            }} canDraftAssisted={workspace.grant.can_draft_reports} canSignAssisted={workspace.grant.can_sign_reports} />
+            : <p role="alert">The diabetic report could not be loaded.</p>)}
           {workspace.encounter.includes_targeted && <EyeHealthScreeningReportForm
             key={`${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
             encounterId={workspace.encounter.id} uploads={workspace.encounter.uploads || []}
             investigations={workspace.encounter.investigations || []} combined={false}
             canEdit={workspace.grant.can_draft_reports} canSign={workspace.grant.can_sign_reports} />}
+          {workspace.encounter.includes_targeted && workspace.encounter.includes_diabetic && <a className="underline"
+            href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api${endpoint}${workspace.grant.id}/encounters/${workspace.encounter.id}/combined/pdf/?report_format=clinician`}
+            target="_blank" rel="noreferrer">Open released combined clinician PDF</a>}
           {workspace.encounter.includes_ocular && <AssistedOcularReportControls
             key={`ocular:${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
             encounterId={workspace.encounter.id} assessment={ocular} fundusUploads={workspace.encounter.uploads}

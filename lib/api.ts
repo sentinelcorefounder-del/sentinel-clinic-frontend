@@ -657,8 +657,14 @@ export async function fetchEncounterReports(id: string) {
   return reports as import("@/types/report").StructuredReport[];
 }
 
-export async function createReport(data: any) {
-  const res = await fetch(`${API_URL}/reports/`, {
+export type AssistedDiabeticScope = { grantId: number; encounterId: number };
+
+export function assistedDiabeticPath({ grantId, encounterId }: AssistedDiabeticScope) {
+  return "/organizations/assisted-workspace/" + grantId + "/encounters/" + encounterId + "/diabetic/";
+}
+
+export async function createReport(data: any, scope?: AssistedDiabeticScope) {
+  const res = await fetch(API_URL + (scope ? assistedDiabeticPath(scope) : "/reports/"), {
     method: "POST",
     credentials: "include",
     headers: await getCsrfHeaders(true),
@@ -674,12 +680,13 @@ export async function createReport(data: any) {
   return responseData;
 }
 
-export async function submitReportToOps(reportId: string | number, expectedVersion: number, resubmissionNote = "") {
-  const res = await fetch(`${API_URL}/reports/${reportId}/submit-to-ops/`, {
+export async function submitReportToOps(reportId: string | number, expectedVersion: number, resubmissionNote = "", scope?: AssistedDiabeticScope) {
+  const base = scope ? assistedDiabeticPath(scope) : "/reports/";
+  const res = await fetch(API_URL + base + reportId + "/submit-to-ops/", {
     method: "POST",
     credentials: "include",
     headers: await getCsrfHeaders(true),
-    body: JSON.stringify({ expected_version: expectedVersion, resubmission_note: resubmissionNote }),
+    body: JSON.stringify({ expected_version: expectedVersion, resubmission_note: resubmissionNote, ...(scope && { signoff_confirmed: true }) }),
   });
 
   const responseData = await res.json().catch(() => ({}));
@@ -699,11 +706,11 @@ export type ReportFormat =
 
 export function getReportPdfUrl(
   reportId: string | number,
-  format: ReportFormat = "clinician"
+  format: ReportFormat = "clinician",
+  scope?: AssistedDiabeticScope
 ) {
-  return `${API_URL}/reports/${reportId}/pdf/?report_format=${encodeURIComponent(
-    format
-  )}`;
+  const base = scope ? assistedDiabeticPath(scope) : "/reports/";
+  return API_URL + base + reportId + "/pdf/?report_format=" + encodeURIComponent(format);
 }
 
 export async function fetchEncounterConsents(id: string) {
@@ -952,8 +959,9 @@ export function bulkImportPreviewUrl(path: string) {
 }
 
 
-export async function updateReport(reportId: string | number, data: any) {
-  const res = await fetch(`${API_URL}/reports/${reportId}/`, {
+export async function updateReport(reportId: string | number, data: any, scope?: AssistedDiabeticScope) {
+  const base = scope ? assistedDiabeticPath(scope) : "/reports/";
+  const res = await fetch(API_URL + base + reportId + "/", {
     method: "PATCH",
     credentials: "include",
     headers: await getCsrfHeaders(true),
@@ -1299,8 +1307,9 @@ export async function createClinicDirectPatient(data: any) {
 }
 
 
-export async function clinicIssueReport(reportId: string | number, signature: { signer_name: string; signer_role: string; signer_registration_number: string; }, expectedVersion: number) {
-  const res = await fetch(`${API_URL}/reports/${reportId}/clinic-issue/`, { method: "POST", credentials: "include", headers: await getCsrfHeaders(true), body: JSON.stringify({ ...signature, expected_version: expectedVersion }) });
+export async function clinicIssueReport(reportId: string | number, signature: { signer_name: string; signer_role: string; signer_registration_number: string; }, expectedVersion: number, scope?: AssistedDiabeticScope) {
+  const base = scope ? assistedDiabeticPath(scope) : "/reports/";
+  const res = await fetch(API_URL + base + reportId + "/clinic-issue/", { method: "POST", credentials: "include", headers: await getCsrfHeaders(true), body: JSON.stringify({ ...signature, expected_version: expectedVersion, ...(scope && { signoff_confirmed: true }) }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(formatApiError(data, "Failed to sign and issue report."));
   return data;

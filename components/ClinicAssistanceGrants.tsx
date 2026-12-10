@@ -80,9 +80,9 @@ export default function ClinicAssistanceGrants() {
         onChange={(event) => setForm({ ...form, expires: event.target.value })} /></label>
       <label className="flex gap-2"><input type="checkbox" checked={form.draftReports} onChange={(event) =>
         setForm({ ...form, draftReports: event.target.checked, signReports: event.target.checked && form.signReports })} />
-        Draft and preview targeted and ocular reports</label>
+        Draft and preview reports</label>
       <label className="flex gap-2"><input type="checkbox" checked={form.signReports} disabled={!form.draftReports}
-        onChange={(event) => setForm({ ...form, signReports: event.target.checked })} /> Sign and finalize targeted and ocular reports</label>
+        onChange={(event) => setForm({ ...form, signReports: event.target.checked })} /> Sign and finalize reports</label>
       <button disabled={busy} className="justify-self-start rounded bg-slate-950 px-3 py-2 text-white">Grant access</button>
     </form>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
