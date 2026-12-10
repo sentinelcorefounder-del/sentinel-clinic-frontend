@@ -2,17 +2,24 @@ import Link from "next/link";
 import { serverFetch } from "@/lib/server-api";
 
 type Grant = { id: number; clinic: string; branch: string; purpose: string; expires_at: string };
-type Encounter = { encounter_id: string; encounter_date: string; programme: string; screening_status: string };
+type Encounter = { id: number; encounter_id: string; encounter_date: string; programme: string; screening_status: string };
+type Measurements = { unaided: string; corrected: string; method: string; iop_before: string; iop_after: string };
+type EncounterDetail = {
+  reference: string; date: string; programme: string; status: string; patient_name: string; patient_reference: string;
+  measurements: Record<"right" | "left", Measurements>;
+};
 const endpoint = "/api/organizations/assisted-workspace/";
 
-export default async function AssistedClinicsPage({ searchParams }: { searchParams: Promise<{ grant?: string }> }) {
-  const { grant: selected } = await searchParams;
+export default async function AssistedClinicsPage({ searchParams }: { searchParams: Promise<{ grant?: string; encounter?: string }> }) {
+  const { grant: selected, encounter } = await searchParams;
   const grants: Grant[] | null = await serverFetch(endpoint).catch(() => null);
   if (!grants) return <p role="alert">Assisted clinic access is unavailable for this account.</p>;
   if (selected) {
     const active = grants.find((grant) => String(grant.id) === selected);
-    const workspace: { grant: Grant; encounters: Encounter[] } | null = active
-      ? await serverFetch(`${endpoint}${active.id}/`).catch(() => null)
+    const path = active && (!encounter || /^\d+$/.test(encounter))
+      ? `${endpoint}${active.id}/${encounter ? `encounters/${encounter}/` : ""}` : null;
+    const workspace: { grant: Grant; encounters?: Encounter[]; encounter?: EncounterDetail } | null = path
+      ? await serverFetch(path).catch(() => null)
       : null;
     return <main className="space-y-4">
       <Link href="/ops/assisted-clinics" className="underline">Exit assisted workspace</Link>
@@ -22,12 +29,19 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
           <p>{workspace.grant.clinic} · {workspace.grant.branch} · Read only</p>
           <p className="text-sm">{workspace.grant.purpose}</p>
         </header>
+        {workspace.encounter ? <>
+          <Link href={`/ops/assisted-clinics?grant=${workspace.grant.id}`} className="underline" prefetch={false}>Back to assessments</Link>
+          <EncounterMeasurements encounter={workspace.encounter} />
+        </> : <>
         <h2 className="font-semibold">Recent consented assessments</h2>
-        {workspace.encounters.length ? <ul className="divide-y rounded border bg-white">
+        {workspace.encounters?.length ? <ul className="divide-y rounded border bg-white">
           {workspace.encounters.map((encounter) => <li key={encounter.encounter_id} className="p-3">
-            {encounter.encounter_id} · {encounter.encounter_date} · {encounter.programme.replaceAll("_", " ")} · {encounter.screening_status}
+            <Link href={`/ops/assisted-clinics?grant=${workspace.grant.id}&encounter=${encounter.id}`} className="underline" prefetch={false}>
+              {encounter.encounter_id}
+            </Link> · {encounter.encounter_date} · {encounter.programme.replaceAll("_", " ")} · {encounter.screening_status}
           </li>)}
         </ul> : <p>No eligible assessments in this branch.</p>}
+        </>}
       </> : <p role="alert">This grant is unavailable or has expired.</p>}
     </main>;
   }
@@ -38,4 +52,26 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
       <p className="text-sm">{grant.purpose}</p>
     </li>)}</ul> : <p>No active clinic grants.</p>}
   </main>;
+}
+
+function EncounterMeasurements({ encounter }: { encounter: EncounterDetail }) {
+  const rows: Array<[string, keyof Measurements]> = [
+    ["Unaided visual acuity", "unaided"], ["Corrected or pinhole visual acuity", "corrected"], ["Recorded acuity method", "method"],
+    ["IOP before dilation", "iop_before"], ["IOP after dilation", "iop_after"],
+  ];
+  return <section className="space-y-3">
+    <h2 className="text-lg font-semibold">{encounter.reference} · {encounter.date}</h2>
+    <p>{encounter.patient_name} · {encounter.patient_reference}</p>
+    <p className="text-sm">{encounter.programme.replaceAll("_", " ")} · {encounter.status.replaceAll("_", " ")}</p>
+    <div className="overflow-x-auto rounded border bg-white">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-slate-100"><tr><th className="p-3" scope="col">Measurement</th>
+          <th className="p-3" scope="col">RE</th><th className="p-3" scope="col">LE</th></tr></thead>
+        <tbody>{rows.map(([label, field]) => <tr className="border-t" key={field}>
+          <th scope="row" className="p-3">{label}</th><td className="p-3">{encounter.measurements.right[field] || "—"}</td>
+          <td className="p-3">{encounter.measurements.left[field] || "—"}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </section>;
 }
