@@ -14,12 +14,15 @@ type AccessLink = {
   revoked_at: string | null;
 };
 
-export default function SecurePatientAccess({ encounterId, pathway, versions }: {
+export default function SecurePatientAccess({ encounterId, pathway, versions, assistedGrantId }: {
   encounterId: number;
   pathway: string;
   versions: Record<string, number>;
+  assistedGrantId?: number;
 }) {
-  const endpoint = `${API_BASE}/api/reports/encounter/${encounterId}/patient-access/`;
+  const endpoint = assistedGrantId
+    ? `${API_BASE}/api/organizations/assisted-workspace/${assistedGrantId}/encounters/${encounterId}/patient-access/`
+    : `${API_BASE}/api/reports/encounter/${encounterId}/patient-access/`;
   const [links, setLinks] = useState<AccessLink[]>([]);
   const [email, setEmail] = useState("");
   const [verified, setVerified] = useState(false);

@@ -3,13 +3,14 @@ import { serverFetch } from "@/lib/server-api";
 import EyeHealthScreeningReportForm from "@/components/EyeHealthScreeningReportForm";
 import { AssistedOcularReportControls } from "@/components/OcularReportControls";
 import ReportForm from "@/components/ReportForm";
+import SecurePatientAccess from "@/components/SecurePatientAccess";
 import { assistedDiabeticPath, assistedOcularPath } from "@/lib/api";
 import type { ImageUpload } from "@/types/upload";
 import type { FindingsCatalogue, OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
 import type { StructuredReport } from "@/types/report";
 
 type Grant = { id: number; clinic: string; branch: string; purpose: string; expires_at: string;
-  can_draft_reports: boolean; can_sign_reports: boolean };
+  can_draft_reports: boolean; can_sign_reports: boolean; can_deliver_reports: boolean };
 type Encounter = { id: number; encounter_id: string; encounter_date: string; programme: string; screening_status: string };
 type Measurements = { unaided: string; corrected: string; method: string; iop_before: string; iop_after: string };
 type EncounterDetail = {
@@ -24,6 +25,7 @@ type EncounterDetail = {
   diabetic_findings_catalogue: FindingsCatalogue | null;
   uploads?: Pick<ImageUpload, "id" | "image_type" | "eye_laterality">[];
   investigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality" | "test_type" | "original_filename">[];
+  patient_delivery_options?: { pathway: string; versions: Record<string, number> }[];
 };
 const endpoint = "/api/organizations/assisted-workspace/";
 
@@ -50,12 +52,18 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
         <header className="rounded border border-amber-300 bg-amber-50 p-4">
           <h1 className="text-xl font-bold">Assisted clinic workspace</h1>
           <p>{workspace.grant.clinic} · {workspace.grant.branch} · {workspace.grant.can_sign_reports
-            ? "Drafting and signing" : workspace.grant.can_draft_reports ? "Drafting" : "Read only"}</p>
+            ? "Drafting and signing" : workspace.grant.can_draft_reports ? "Drafting" : "Assessment review"}
+            {workspace.grant.can_deliver_reports ? " · Secure patient report sending" : ""}</p>
           <p className="text-sm">{workspace.grant.purpose}</p>
         </header>
         {workspace.encounter ? <>
           <Link href={`/ops/assisted-clinics?grant=${workspace.grant.id}`} className="underline" prefetch={false}>Back to assessments</Link>
           <EncounterMeasurements encounter={workspace.encounter} />
+          {workspace.encounter.patient_delivery_options?.map(option => <section key={option.pathway} className="rounded border bg-white p-4">
+            <h2 className="font-semibold capitalize">{option.pathway} patient report</h2>
+            <SecurePatientAccess encounterId={workspace.encounter!.id} assistedGrantId={workspace.grant.id}
+              pathway={option.pathway} versions={option.versions} />
+          </section>)}
           {workspace.encounter.includes_diabetic && (diabetic ? <ReportForm
             key={`diabetic:${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
             encounterId={workspace.encounter.id} patientId={workspace.encounter.patient_id} patientConsentStatus="completed"
