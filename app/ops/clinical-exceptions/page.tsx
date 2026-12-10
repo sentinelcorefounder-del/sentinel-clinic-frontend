@@ -5,7 +5,7 @@ type UrgentReferral = {
   referral_uuid: string; referral_reference: string; encounter__encounter_id: string;
   originating_clinic__name: string; current_version__urgency: string; lifecycle: string; follow_up: string | null;
 };
-type Delivery = { id: number; encounter__encounter_id: string; clinic__name: string; pathway: string; created_at: string };
+type Delivery = { id: number; encounter__encounter_id: string; clinic__name: string; pathway: string; email_failed: boolean };
 const reportLink = (encounter: string) => `/ops/reports?status=all&search=${encodeURIComponent(encounter)}`;
 
 export default async function ClinicalExceptionsPage() {
@@ -32,6 +32,7 @@ export default async function ClinicalExceptionsPage() {
       {data.secure_delivery.length ? <ul className="divide-y rounded border bg-white">
         {data.secure_delivery.map((item) => <li className="p-4" key={item.id}>
           <p className="font-semibold">{item.clinic__name} · <span className="capitalize">{item.pathway}</span></p>
+          <p className="text-sm">{item.email_failed ? "Email submission failed" : "Awaiting email submission"}</p>
           <Link className="text-sm underline" href={reportLink(item.encounter__encounter_id)}>
             Reports for {item.encounter__encounter_id}
           </Link>
