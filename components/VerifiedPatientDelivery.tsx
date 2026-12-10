@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchPendingPatientCorrections, recordPatientRedistribution } from "@/lib/clinical-report-ops";
+import SecurePatientAccess from "@/components/SecurePatientAccess";
 
 export default function VerifiedPatientDelivery({ encounterId, pathway, versions }: {
   encounterId: number;
@@ -37,7 +38,8 @@ export default function VerifiedPatientDelivery({ encounterId, pathway, versions
     }
   }
 
-  return <details className="space-y-2 rounded border p-3">
+  return <div className="space-y-2"><SecurePatientAccess encounterId={encounterId} pathway={pathway} versions={versions} />
+  <details className="space-y-2 rounded border p-3">
     <summary className="cursor-pointer font-semibold">
       {hasPendingCorrection ? "Patient correction notification and redistribution required" :
         `Record confirmed patient delivery${pathway === "combined" ? " of the combined bundle" : ""}`}
@@ -57,5 +59,5 @@ export default function VerifiedPatientDelivery({ encounterId, pathway, versions
       disabled={!verified || busy} onClick={() => void record()}>Record delivery</button>
     {message && <p role="status" className="text-sm text-green-800">{message}</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-  </details>;
+  </details></div>;
 }

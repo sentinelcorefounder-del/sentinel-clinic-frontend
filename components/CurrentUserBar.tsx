@@ -206,11 +206,13 @@ function Navigation({
 export default function CurrentUserBar() {
   const pathname = usePathname();
   const mode = getMode(pathname);
+  const isPatientReport = pathname === "/patient-report";
 
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (isPatientReport) return;
     async function loadUser() {
       try {
         const me = await getMe();
@@ -224,8 +226,9 @@ export default function CurrentUserBar() {
     }
 
     loadUser();
-  }, []);
+  }, [isPatientReport]);
 
+  if (isPatientReport) return null;
   const isOps = canAccessOps(user);
   return (
     <header className="w-full border-b border-slate-200 bg-white shadow-sm">

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { getMe, isHospitalUser, isClinicUser } from "@/lib/auth";
 
+const publicPaths = ["/login", "/forgot-password", "/reset-password", "/patient-report"];
+
 export default function AuthGate({
   children,
 }: {
@@ -17,7 +19,6 @@ export default function AuthGate({
     let cancelled = false;
 
     async function checkAuth() {
-      const publicPaths = ["/login", "/forgot-password", "/reset-password"];
 
       if (publicPaths.includes(pathname)) {
         if (!cancelled) setChecked(true);
@@ -99,7 +100,6 @@ export default function AuthGate({
     };
   }, [pathname]);
 
-  const publicPaths = ["/login", "/forgot-password", "/reset-password"];
 
   if (!checked && !publicPaths.includes(pathname)) {
     return (
