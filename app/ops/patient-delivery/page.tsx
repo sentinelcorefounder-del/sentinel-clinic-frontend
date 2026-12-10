@@ -48,13 +48,13 @@ export default function OpsPatientDeliveryPage() {
       setError("Electronic delivery consent must be confirmed before sending.");
       return;
     }
-    if (!window.confirm(`Send the final patient report ${item.report_id_display} to ${item.recipient}?`)) return;
+    if (!window.confirm(`Send a notification to ${item.recipient} to contact their clinic?`)) return;
     try {
       setBusyId(item.id);
       setMessage("");
       setError("");
       await sendPatientDelivery(item.id);
-      setMessage(`Patient report ${item.report_id_display} was sent to ${item.recipient}.`);
+      setMessage(`The notification was submitted to ${item.recipient}. Record confirmed receipt in the clinical report workspace.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Delivery failed.");
@@ -69,7 +69,7 @@ export default function OpsPatientDeliveryPage() {
         <div>
           <h1 className="text-3xl font-bold">Patient Delivery Centre</h1>
           <p className="mt-1 text-slate-600">
-            Preview the patient-friendly final PDF, confirm consent and send it by email.
+            Preview the patient PDF and send a notification asking the patient to contact their clinic.
           </p>
         </div>
         <select value={filter} onChange={(e) => setFilter(e.target.value)} className="rounded-xl border bg-white px-3 py-2">
@@ -82,7 +82,7 @@ export default function OpsPatientDeliveryPage() {
       </div>
 
       <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
-        Only an issued, final patient-format report should be sent. Each delivery attempt is retained in the delivery history.
+        Record receipt of the issued report in the clinical report workspace after the patient confirms delivery.
       </div>
 
       {message ? <div className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</div> : null}
@@ -128,7 +128,7 @@ export default function OpsPatientDeliveryPage() {
                           onClick={() => send(item)}
                           className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {busyId === item.id ? "Sending..." : item.status === "failed" ? "Retry Email" : "Send Email"}
+                          {busyId === item.id ? "Sending..." : item.status === "failed" ? "Retry Notification" : "Send Notification"}
                         </button>
                       ) : null}
                       {item.failure_reason ? <p className="text-xs text-red-700">{item.failure_reason}</p> : null}

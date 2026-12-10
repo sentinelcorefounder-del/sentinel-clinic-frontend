@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { recordPatientRedistribution } from "@/lib/clinical-report-ops";
+import { useEffect, useState } from "react";
+import { fetchPendingPatientCorrections, recordPatientRedistribution } from "@/lib/clinical-report-ops";
 
 export default function VerifiedPatientDelivery({ encounterId, pathway, versions }: {
   encounterId: number;
@@ -13,12 +13,21 @@ export default function VerifiedPatientDelivery({ encounterId, pathway, versions
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [hasPendingCorrection, setHasPendingCorrection] = useState(false);
+  useEffect(() => {
+    let current = true;
+    fetchPendingPatientCorrections(encounterId, pathway).then(({ pending }) => {
+      if (current) setHasPendingCorrection(Boolean(pending.length));
+    }).catch(() => { if (current) setHasPendingCorrection(false); });
+    return () => { current = false; };
+  }, [encounterId, pathway]);
   async function record() {
     setBusy(true);
     setError("");
     setMessage("");
     try {
       await recordPatientRedistribution(encounterId, pathway, versions, channel);
+      setHasPendingCorrection(false);
       setVerified(false);
       setMessage("Delivery recorded for the selected issued version.");
     } catch (failure) {
@@ -29,7 +38,10 @@ export default function VerifiedPatientDelivery({ encounterId, pathway, versions
   }
 
   return <details className="space-y-2 rounded border p-3">
-    <summary className="cursor-pointer font-semibold">Record confirmed patient delivery{pathway === "combined" ? " of the combined bundle" : ""}</summary>
+    <summary className="cursor-pointer font-semibold">
+      {hasPendingCorrection ? "Patient correction notification and redistribution required" :
+        `Record confirmed patient delivery${pathway === "combined" ? " of the combined bundle" : ""}`}
+    </summary>
     <label className="block text-sm">Delivery channel
       <select value={channel} onChange={(event) => setChannel(event.target.value as typeof channel)}
         disabled={busy} className="ml-2 rounded border p-1">

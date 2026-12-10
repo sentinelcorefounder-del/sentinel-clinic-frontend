@@ -79,3 +79,10 @@ export async function recordPatientRedistribution(encounterId: number, pathway: 
     body: JSON.stringify({ pathway, versions, channel, recipient_confirmed: true, consent_confirmed: true }),
   }), "Unable to record confirmed patient delivery.");
 }
+
+export async function fetchPendingPatientCorrections(encounterId: number, pathway: string): Promise<{ pending: unknown[] }> {
+  const query = new URLSearchParams({ pathway });
+  return json(await fetch(`${API_BASE}/api/reports/encounter/${encounterId}/patient-redistribution/?${query}`, {
+    credentials: "include", cache: "no-store",
+  }), "Unable to load pending patient corrections.");
+}
