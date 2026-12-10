@@ -26,6 +26,7 @@ const navSections = [
       ["Patient Registry", "/ops/patients"],
       ["Referrals", "/ops/referrals"],
       ["Reports", "/ops/reports"],
+      ["Assisted clinics", "/ops/assisted-clinics"],
     ],
   },
   {
