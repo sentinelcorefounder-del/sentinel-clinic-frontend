@@ -7,6 +7,8 @@ export type ReportFormat =
   | "ops";
 
 export type StructuredReport = {
+  amendment_request?: number | null;
+  amendment_candidate?: number | null;
   id: number;
   report_id: string;
   encounter: number;
@@ -159,6 +161,7 @@ export type EyeHealthScreeningReport = {
   selected_visual_field_investigation_ids: number[];
   selected_ocular_investigation_ids: number[];
   status: "draft" | "finalized";
+  finalized_version?: number | null;
   amendment_request?: number | null;
   amendment_candidate?: number | null;
   previewed_at: string | null;

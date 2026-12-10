@@ -1,6 +1,7 @@
 "use client";
 
 import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
+import VerifiedPatientDelivery from "@/components/VerifiedPatientDelivery";
 import StructuredFindingsFields from "@/components/StructuredFindingsFields";
 
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import {
   clinicIssueReport,
   updateReport,
 } from "@/lib/api";
+import { updateDiabeticAmendment } from "@/lib/clinical-report-ops";
 import { getMe, type CurrentUser } from "@/lib/auth";
 import type { StructuredReport } from "@/types/report";
 import type { FindingsCatalogue, OcularInvestigation, StructuredFindings } from "@/types/encounter";
@@ -182,8 +184,36 @@ export default function ReportForm({
 
   const isExisting = !!report?.id;
   const hasClinicalRole = Boolean(currentUser?.roles?.some((role) => CLINICAL_REPORT_ROLES.includes(role)));
-  const isEditable = hasClinicalRole && (!report || ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || ""));
+  const amendmentDraft = Boolean(report?.amendment_request && !report.amendment_candidate);
+  const isEditable = hasClinicalRole && (!report || amendmentDraft || ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || ""));
   const canSubmit = hasClinicalRole && !!report && ["draft", "under_review", "returned_to_clinic", "ops_rejected"].includes(report.report_status || "");
+
+  async function amendReport(action: "request" | "open" | "withdraw" | "sign") {
+    if (!report) return;
+    const needsReason = action === "request" || action === "withdraw";
+    const reason = needsReason ? window.prompt("Enter the clinical reason:")?.trim() : undefined;
+    if (needsReason && !reason) return;
+    if (action === "sign" && !window.confirm("Sign the saved correction after reviewing its draft PDF?")) return;
+    setLoading(true);
+    try {
+      const result = await updateDiabeticAmendment(report.id, report.lock_version, action, {
+        reason, amendment_request_id: report.amendment_request || undefined,
+        signoff_confirmed: action === "sign",
+      });
+      if (action !== "request") setReport(result);
+      setMessageType("success");
+      setMessage(action === "request" ? "Amendment requested for independent review."
+        : action === "open" ? "Approved amendment opened. Save and preview the correction before signing."
+        : action === "withdraw" ? "Amendment withdrawn. Reloaded report fields reflect the issued version."
+        : "Signed amendment awaiting independent review.");
+      if (action === "withdraw") await onReportSaved?.();
+    } catch (error) {
+      setMessageType("error");
+      setMessage(error instanceof Error ? error.message : "Could not update the amendment.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const fieldName = e.target.name;
@@ -575,6 +605,17 @@ export default function ReportForm({
             </button>
           ) : null}
 
+          {report?.report_status === "issued" && hasClinicalRole && <>
+            {!report.amendment_request && <>
+              <button type="button" disabled={loading} onClick={() => void amendReport("request")} className="rounded border px-4 py-2">Request formal amendment</button>
+              <button type="button" disabled={loading} onClick={() => void amendReport("open")} className="rounded border px-4 py-2">Open approved amendment</button>
+            </>}
+            {amendmentDraft && <button type="button" disabled={loading} onClick={() => void amendReport("sign")}
+              className="rounded border px-4 py-2">Sign amendment for independent review</button>}
+            {report.amendment_request && <button type="button" disabled={loading} onClick={() => void amendReport("withdraw")}
+              className="rounded border px-4 py-2">Withdraw amendment</button>}
+          </>}
+
           {report?.id && isEditable && hasClinicalRole ? (
             <>
               <a href={`${getReportPdfUrl(report.id, "clinician")}&preview=1`} target="_blank" rel="noreferrer"
@@ -628,6 +669,8 @@ export default function ReportForm({
             </button>
           ) : null}
         </div>
+        {report?.report_status === "issued" && report.issued_version && <VerifiedPatientDelivery
+          key={report.issued_version} encounterId={encounterId} pathway="diabetic" versions={{ diabetic: report.issued_version }} />}
         {report?.versions?.length ? <section className="rounded-lg border p-4"><h3 className="font-semibold">Clinical version history</h3><div className="mt-3 space-y-2">{report.versions.map((version) => <div key={version.id} className="rounded border bg-slate-50 p-3 text-sm"><p className="font-semibold">Version {version.version_number} · {version.purpose.replaceAll("_", " ")}</p><p>{version.editor_display} · {version.created_at}</p>{version.correction_note ? <p className="mt-1 whitespace-pre-wrap text-slate-700">{version.correction_note}</p> : null}{version.legacy_pdf_unbound ? <p className="mt-1 text-amber-800">Legacy issued record: no exact historical PDF bytes are bound.</p> : null}</div>)}</div></section> : null}
       </form>
     </div>

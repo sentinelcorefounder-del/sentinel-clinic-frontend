@@ -9,6 +9,7 @@ import {
   returnOpsReport,
 } from "@/lib/api";
 import ReportFormatMenu from "@/components/ReportFormatMenu";
+import DiabeticAmendmentReview from "@/components/DiabeticAmendmentReview";
 import type { StructuredReport } from "@/types/report";
 
 type OpsReport = StructuredReport & {
@@ -129,6 +130,7 @@ export default function OpsReportReviewPage({
         </div>
       ) : null}
 
+      {report.report_status === "issued" && <DiabeticAmendmentReview reportId={report.id} />}
       {report.report_status === "issued" ? (
         <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-5 text-emerald-950 shadow-sm">
           <h2 className="text-lg font-bold">

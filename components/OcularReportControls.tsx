@@ -2,6 +2,7 @@
 
 import ClinicalWordingPicker, { appendClinicalWording } from "@/components/ClinicalWordingPicker";
 import StructuredFindingsFields from "@/components/StructuredFindingsFields";
+import VerifiedPatientDelivery from "@/components/VerifiedPatientDelivery";
 
 import { eyeDisplayLabel, eyeDisplayOrder } from "@/lib/laterality";
 
@@ -328,6 +329,8 @@ export default function OcularReportControls({
         </div>
       )}
       <OcularDraftConflict fields={conflicts} resolve={resolveConflicts} />
+      {assessment.report_status === "issued" && assessment.current_version && <VerifiedPatientDelivery
+        key={assessment.current_version} encounterId={encounterId} pathway="ocular" versions={{ ocular: assessment.current_version }} />}
       {message ? <p className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
     </div>
