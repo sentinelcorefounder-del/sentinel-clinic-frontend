@@ -148,6 +148,10 @@ export type FinanceDashboardSummary = {
   wallets: number;
   wallet_available: string;
   wallet_reserved: string;
+  partner_wallets: Array<{
+    kind: "clinic" | "hospital"; currency: string; wallets: number;
+    available: string; reserved: string; pending_funding: number;
+  }>;
   financial_records: number;
   awaiting_payment: number;
   captured: number;

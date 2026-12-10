@@ -50,6 +50,25 @@ export default async function OpsFinanceDashboard({ searchParams }: { searchPara
 
     <section className="grid gap-4 md:grid-cols-3">{[["Active contracts",summary.active_contracts],["Financial records",summary.financial_records],["Awaiting payment",summary.awaiting_payment]].map(([label,value])=><div key={label} className="rounded-2xl border bg-white p-5 shadow-sm"><p className="text-sm text-slate-600">{label}</p><p className="mt-2 text-3xl font-bold">{value}</p></div>)}</section>
 
+    {summary.partner_wallets?.length > 0 && <section className="space-y-3">
+      <h2 className="text-lg font-bold">Clinic and hospital wallet funding</h2>
+      <div className="overflow-x-auto rounded-xl border bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-100"><tr>{["Partner", "Currency", "Wallets", "Available", "Reserved", "Pending transfers"].map((label) =>
+            <th key={label} className="p-3" scope="col">{label}</th>)}</tr></thead>
+          <tbody>{summary.partner_wallets.map((row) => <tr key={`${row.kind}:${row.currency}`} className="border-t">
+            <th scope="row" className="p-3 capitalize">{row.kind}</th><td className="p-3">{row.currency}</td>
+            <td className="p-3">{row.wallets}</td><td className="p-3">{row.available}</td><td className="p-3">{row.reserved}</td>
+            <td className="p-3">{row.pending_funding}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="flex gap-4 text-sm">
+        <Link className="underline" href="/ops/finance/funding">Review funding requests</Link>
+        <Link className="underline" href="/ops/finance/reconciliation">Open reconciliation</Link>
+      </div>
+    </section>}
+
     {groups.map(group=><section key={group.title}><h2 className="mb-3 text-lg font-bold">{group.title}</h2><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(([title,description,href])=><Link key={href} href={href} className="rounded-2xl border bg-white p-5 shadow-sm hover:border-blue-400"><h3 className="font-bold">{title}</h3><p className="mt-1 text-sm text-slate-600">{description}</p></Link>)}</div></section>)}
   </div>;
 }
