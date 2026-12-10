@@ -3,15 +3,17 @@ import FinanceNotice from "@/components/FinanceNotice";
 import type { FinanceActionRequest, FinanceCapabilities, FinanceWallet, FinancialRecord } from "@/types/finance";
 import CorrectionActions from "./CorrectionActions";
 import PatientReceiptActions, { type PatientReceipt } from "./PatientReceiptActions";
+import PrefundingReturnForm, { type PrefundingPool } from "./PrefundingReturnForm";
 
 type ReceiptRecord = FinancialRecord & { payer_type: string; collector_type: string };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ receipt_record?: string }> }) {
   const { receipt_record: receiptRecord } = await searchParams;
-  const [requests, wallets, capabilities]: [FinanceActionRequest[], FinanceWallet[], FinanceCapabilities] = await Promise.all([
+  const [requests, wallets, capabilities, pools]: [FinanceActionRequest[], FinanceWallet[], FinanceCapabilities, PrefundingPool[]] = await Promise.all([
     serverFetch("/api/finance/action-requests/"),
     serverFetch("/api/finance/wallets/"),
     serverFetch("/api/finance/capabilities/"),
+    serverFetch("/api/finance/action-requests/prefunding-pools/"),
   ]);
   const roles = capabilities.internal_finance;
   const canReview = roles.can_operate || roles.can_approve || roles.can_administer;
@@ -24,6 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
     <div><h1 className="text-3xl font-bold">Refunds, reversals &amp; corrections</h1><p className="mt-1 text-slate-600">Request and independently approve compensating transactions.</p></div>
     <FinanceNotice tone="warning">The request maker cannot approve the same request. Historical ledger entries and captured payments remain unchanged.</FinanceNotice>
     <CorrectionActions requests={requests} wallets={wallets} capabilities={capabilities} />
+    <PrefundingReturnForm pools={pools} canRequest={capabilities.can_request_corrections} />
     {canReview && <section className="space-y-4 rounded-2xl border bg-white p-5">
       <h2 className="text-xl font-semibold">Verified direct patient receipts</h2>
       <form className="flex flex-wrap items-end gap-2">
