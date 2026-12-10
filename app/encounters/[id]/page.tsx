@@ -1250,6 +1250,7 @@ export default function EncounterDetailPage({ params }: Props) {
             includesEyeHealth={includesEyeHealth}
             isComprehensiveOcular={isComprehensiveOcular}
             onReportSaved={handleReportCreated}
+            onOpenOnwardReferral={() => expandSection("onward-referral", true)}
             onOcularAssessmentSaved={(assessment) =>
               setEncounter((current) => current ? { ...current, ocular_assessment: assessment } : current)
             }

@@ -23,6 +23,7 @@ type Props = {
   isComprehensiveOcular: boolean;
   onReportSaved: () => Promise<void> | void;
   onOcularAssessmentSaved: (assessment: NonNullable<Encounter["ocular_assessment"]>) => void;
+  onOpenOnwardReferral: () => void;
 };
 
 function human(value?: string | null) {
@@ -41,6 +42,7 @@ export default function ClinicalReportWorkspace({
   isComprehensiveOcular,
   onReportSaved,
   onOcularAssessmentSaved,
+  onOpenOnwardReferral,
 }: Props) {
   const available = useMemo<Array<{ key: ReportKind; label: string }>>(() => {
     const value: Array<{ key: ReportKind; label: string }> = [];
@@ -170,6 +172,10 @@ export default function ClinicalReportWorkspace({
           ocularInvestigations={ocularInvestigations}
         />
       ) : null}
+      {canEdit && <button type="button" onClick={onOpenOnwardReferral}
+        className="rounded border px-4 py-2 text-sm font-semibold">
+        Open onward ophthalmology referral
+      </button>}
     </div>
   );
 }
