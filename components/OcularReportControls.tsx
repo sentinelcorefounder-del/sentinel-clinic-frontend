@@ -50,6 +50,7 @@ export default function OcularReportControls({
   const [error, setError] = useState("");
   const [editingCorrection, setEditingCorrection] = useState(false);
   const [correctionReason, setCorrectionReason] = useState("");
+  const [requestedAmendmentId, setRequestedAmendmentId] = useState<number | null>(null);
 
   if (!assessment) {
     return (
@@ -104,7 +105,7 @@ export default function OcularReportControls({
     }
   }
 
-  async function openCorrection(requestAmendment = false, openApprovedAmendment = false) {
+  async function openCorrection(requestAmendment = false, openApprovedAmendment = false, withdraw = false) {
     const reason = correctionReason.trim();
     if ((!reason && !openApprovedAmendment) || !assessment?.current_version) return;
     setSaving(true);
@@ -115,14 +116,20 @@ export default function OcularReportControls({
       const response = await fetch(`${base}/api/encounters/${encounterId}/ocular-assessment/correction/`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
-        body: JSON.stringify({ reason: reason || undefined, expected_version: assessment.current_version, request_amendment: requestAmendment, open_approved_amendment: openApprovedAmendment }),
+        body: JSON.stringify({
+          reason: reason || undefined, expected_version: assessment.current_version,
+          request_amendment: requestAmendment, open_approved_amendment: openApprovedAmendment,
+          withdraw_amendment: withdraw, amendment_request_id: assessment.amendment_request || requestedAmendmentId || undefined,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to open a correction.");
-      if (!requestAmendment) onSaved(data);
+      if (requestAmendment) setRequestedAmendmentId(data.amendment_request_id);
+      else onSaved(data);
+      if (withdraw) setRequestedAmendmentId(null);
       setEditingCorrection(false);
       setCorrectionReason("");
-      setMessage(requestAmendment ? "Amendment request recorded for review." : "Correction draft opened.");
+      setMessage(withdraw ? "Amendment withdrawn." : requestAmendment ? "Amendment request recorded for review." : "Correction draft opened.");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to open a correction.");
     } finally {
@@ -286,6 +293,10 @@ export default function OcularReportControls({
         {amendmentDraft && <a href={`${getOcularAssessmentPdfUrl(encounterId)}?report_format=patient`}
           target="_blank" rel="noreferrer" className="rounded border px-4 py-2 font-semibold">Open current issued patient PDF</a>}
         {assessment.amendment_candidate && <p className="text-sm">Signed amendment awaiting independent review.</p>}
+        {(assessment.amendment_request || requestedAmendmentId) && (
+          <button type="button" disabled={saving} onClick={() => setEditingCorrection(true)}
+            className="rounded border px-3 py-1 disabled:opacity-50">Amendment actions</button>
+        )}
         {assessment.report_status === "issued" && assessment.current_version && !assessment.amendment_request && (
           <button type="button" disabled={saving} onClick={() => setEditingCorrection(true)}
             className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
@@ -307,6 +318,10 @@ export default function OcularReportControls({
               className="rounded border px-3 py-1 disabled:opacity-50">Request formal amendment</button>
             <button type="button" disabled={saving} onClick={() => void openCorrection(false, true)}
               className="rounded border px-3 py-1 disabled:opacity-50">Open approved amendment</button>
+            {(assessment.amendment_request || requestedAmendmentId) && (
+              <button type="button" disabled={saving || !correctionReason.trim()} onClick={() => void openCorrection(false, false, true)}
+                className="rounded border px-3 py-1 disabled:opacity-50">Withdraw amendment</button>
+            )}
             <button type="button" disabled={saving} onClick={() => setEditingCorrection(false)}
               className="rounded border px-3 py-1">Cancel</button>
           </div>

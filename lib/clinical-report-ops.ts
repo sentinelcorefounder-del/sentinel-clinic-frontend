@@ -29,7 +29,11 @@ export async function reviewOpsOcularReport(encounterId: string | number, decisi
 }
 
 export async function decideOpsOcularAmendment(encounterId: string | number, amendmentId: number, versionId: number, decision: "approved" | "rejected", reason: string) {
-  return json(await fetch(`${API_BASE}/api/ops/clinical-reports/ocular/${encounterId}/amendment-decision/`, {
+  return decideOpsReportAmendment("ocular", encounterId, amendmentId, versionId, decision, reason);
+}
+
+export async function decideOpsReportAmendment(pathway: "ocular" | "eye-health", reportId: string | number, amendmentId: number, versionId: number, decision: "approved" | "rejected", reason: string) {
+  return json(await fetch(`${API_BASE}/api/ops/clinical-reports/${pathway}/${reportId}/amendment-decision/`, {
     method: "POST", credentials: "include", headers: await headers(),
     body: JSON.stringify({ amendment_request_id: amendmentId, expected_version: versionId, decision, reason }),
   }), "Unable to record the clinical amendment decision.");
