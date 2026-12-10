@@ -60,3 +60,10 @@ export const makeOnwardReferralAvailable = (uuid: string, version: number) =>
   });
 export const onwardDocumentUrl = (path: string) => `${API_BASE}${path}`;
 export const onwardPreviewUrl = (uuid: string) => `${ROOT}/${uuid}/preview/`;
+
+export type OnwardFollowUp = { stage: string; recorded_at: string; note?: string };
+export function onwardFollowUp(uuid: string, version: number, update?: { stage: string; note: string }) {
+  return request<OnwardFollowUp[]>(`/${uuid}/versions/${version}/follow-up/`, update && {
+    method: "POST", body: JSON.stringify(update),
+  });
+}

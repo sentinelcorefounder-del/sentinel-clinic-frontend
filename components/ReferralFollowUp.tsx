@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { onwardFollowUp, type OnwardFollowUp } from "@/lib/onward-referrals-api";
+
+const followUpStages = ["acknowledged", "booked", "attended", "outcome_recorded", "closed"];
+
+export default function ReferralFollowUp({ uuid, version, canUpdate, recipient = false }: {
+  uuid: string; version: number; canUpdate: boolean; recipient?: boolean;
+}) {
+  const [history, setHistory] = useState<OnwardFollowUp[] | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    onwardFollowUp(uuid, version).then(setHistory).catch(() => setError("Could not load referral follow-up."));
+  }, [uuid, version]);
+  const next = history && followUpStages[history.length];
+  const requiresNote = next === "outcome_recorded" || next === "closed";
+
+  async function record(stage: string) {
+    setBusy(true);
+    setError("");
+    try {
+      setHistory(await onwardFollowUp(uuid, version, { stage, note: note.trim() }));
+      setNote("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not update follow-up.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="space-y-2 rounded border p-4">
+    <h4 className="font-semibold">Referral follow-up</h4>
+    {history?.length ? <ol className="text-sm">{history.map((entry) => <li key={entry.stage}>
+      <span className="capitalize">{entry.stage.replaceAll("_", " ")}</span> · {new Date(entry.recorded_at).toLocaleString()}
+      {entry.note && <p className="ml-3 text-slate-700">{entry.note}</p>}
+    </li>)}</ol> : history && <p className="text-sm">No follow-up recorded.</p>}
+    {next && canUpdate && (!recipient || !requiresNote) && <div className="space-y-2">
+      {requiresNote && <label className="block text-sm">{next === "closed" ? "Closure reason" : "Outcome"}
+        <input className="ml-2 rounded border p-1" maxLength={255} value={note} onChange={(event) => setNote(event.target.value)} />
+      </label>}
+      <button type="button" className="rounded border px-3 py-1" disabled={busy || (requiresNote && !note.trim())}
+        onClick={() => void record(next)}>Record {next.replaceAll("_", " ")}</button>
+    </div>}
+    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+  </section>;
+}
