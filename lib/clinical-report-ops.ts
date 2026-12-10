@@ -34,3 +34,14 @@ export async function decideOpsOcularAmendment(encounterId: string | number, ame
     body: JSON.stringify({ amendment_request_id: amendmentId, expected_version: versionId, decision, reason }),
   }), "Unable to record the clinical amendment decision.");
 }
+
+export async function reviewOpsOcularReplacement(encounterId: string | number, versionId: number, decision: "issue" | "return", reason: string) {
+  return json(await fetch(`${API_BASE}/api/ops/clinical-reports/ocular/${encounterId}/amendment-release/`, {
+    method: "POST", credentials: "include", headers: await headers(),
+    body: JSON.stringify({ candidate_version: versionId, decision, reason }),
+  }), "Unable to review the signed amendment.");
+}
+
+export function opsOcularReplacementReviewUrl(encounterId: string | number, versionId: number) {
+  return `${API_BASE}/api/ops/clinical-reports/ocular/${encounterId}/amendment-release/?candidate_version=${versionId}`;
+}

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { decideOpsOcularAmendment, fetchOpsOcularReport, reviewOpsOcularReport } from "@/lib/clinical-report-ops";
+import { decideOpsOcularAmendment, fetchOpsOcularReport, opsOcularReplacementReviewUrl, reviewOpsOcularReplacement, reviewOpsOcularReport } from "@/lib/clinical-report-ops";
 
 const outcomeLabels: Record<string,string> = { routine:"Routine care", monitor:"Monitor / review", refer_routine:"Routine referral", refer_urgent:"Urgent referral", refer_emergency:"Emergency referral" };
 export default function OpsOcularReviewPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +22,21 @@ export default function OpsOcularReviewPage({ params }: { params: Promise<{ id: 
       setAmendmentReason("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to record the amendment decision.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function reviewReplacement(decision: "issue" | "return") {
+    const reason = amendmentReason.trim();
+    if (!reason) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await reviewOpsOcularReplacement(id, data.amendment_candidate.id, decision, reason);
+      await load(id);
+      setAmendmentReason("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to review the signed amendment.");
     } finally {
       setBusy(false);
     }
@@ -49,6 +64,30 @@ export default function OpsOcularReviewPage({ params }: { params: Promise<{ id: 
             disabled={busy || !amendmentReason.trim()} onClick={() => void decideAmendment("rejected")}>Reject amendment</button>
         </div>
       </div>}
+    </Card>}
+    {data.amendment_candidate && <Card title="Signed replacement awaiting clinical review">
+      <dl className="space-y-2">
+        {Object.entries(data.amendment_candidate.snapshot).map(([key, value]) => (
+          <div key={key}>
+            <dt className="font-medium">{key.replaceAll("_", " ")}</dt>
+            <dd className="whitespace-pre-wrap">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {data.amendment_candidate.can_review && <>
+      <a href={opsOcularReplacementReviewUrl(id, data.amendment_candidate.id)} target="_blank" rel="noreferrer"
+        className="inline-block underline">Open signed replacement PDF for review</a>
+      <label className="block">Review reason
+        <textarea className="mt-1 block w-full rounded border p-2" maxLength={1000}
+          value={amendmentReason} onChange={(event) => setAmendmentReason(event.target.value)} disabled={busy} />
+      </label>
+      <div className="flex gap-2">
+        <button type="button" className="rounded border px-3 py-2 disabled:opacity-50"
+          disabled={busy || !amendmentReason.trim()} onClick={() => void reviewReplacement("issue")}>Authorise and issue replacement</button>
+        <button type="button" className="rounded border px-3 py-2 disabled:opacity-50"
+          disabled={busy || !amendmentReason.trim()} onClick={() => void reviewReplacement("return")}>Return replacement for edits</button>
+      </div>
+      </>}
     </Card>}
     <section className="grid gap-4 md:grid-cols-3"><Card title="Context"><p>Clinic: {context.clinic_name||"-"}</p><p>Hospital: {context.hospital_name||"-"}</p></Card><Card title="Status"><p>{assessment.report_status}</p><p>Submitted: {assessment.submitted_to_ops_at||"-"}</p><p>Version: {assessment.current_version||"-"}</p></Card><Card title="Responsible clinician"><p>{clinician.signature_name||clinician.display_name||"-"}</p><p>{clinician.professional_role||"-"}</p><p>{[clinician.registration_body,clinician.registration_number].filter(Boolean).join(" ")||"-"}</p></Card></section>
     <section className="rounded-xl bg-white p-6 shadow"><h2 className="mb-4 text-xl font-bold">Signed clinical version</h2><div className="space-y-3 text-sm">{[["Presenting complaint","presenting_complaint"],["Ocular history","ocular_history"],["Anterior eye findings","anterior_eye_findings"],["Fundus findings","fundus_findings"],["Visual-field interpretation","visual_field_summary"],["Tonometry interpretation","tonometry_summary"],["Clinical impression / diagnosis","impression"],["Management and referral plan","management_plan"]].map(([label,key])=><div key={key}><p className="font-semibold">{label}</p><p className="whitespace-pre-wrap text-slate-700">{snapshot[key]||"-"}</p></div>)}<div><p className="font-semibold">Outcome</p><p>{outcomeLabels[snapshot.management_outcome]||snapshot.management_outcome||"-"}</p></div></div></section>

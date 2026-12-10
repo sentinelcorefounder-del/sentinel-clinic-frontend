@@ -59,7 +59,8 @@ export default function OcularReportControls({
     );
   }
 
-  const reportLocked = ["awaiting_ops", "issued", "ops_approved"].includes(assessment.report_status || "");
+  const amendmentDraft = Boolean(assessment.amendment_request && !assessment.amendment_candidate);
+  const reportLocked = !amendmentDraft && ["awaiting_ops", "issued", "ops_approved"].includes(assessment.report_status || "");
   const availableFundus = new Set(
     fundusUploads.filter((item) => item.image_type === "fundus").map((item) => item.id)
   );
@@ -103,9 +104,9 @@ export default function OcularReportControls({
     }
   }
 
-  async function openCorrection(requestAmendment = false) {
+  async function openCorrection(requestAmendment = false, openApprovedAmendment = false) {
     const reason = correctionReason.trim();
-    if (!reason || !assessment?.current_version) return;
+    if ((!reason && !openApprovedAmendment) || !assessment?.current_version) return;
     setSaving(true);
     setError("");
     try {
@@ -114,7 +115,7 @@ export default function OcularReportControls({
       const response = await fetch(`${base}/api/encounters/${encounterId}/ocular-assessment/correction/`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
-        body: JSON.stringify({ reason, expected_version: assessment.current_version, request_amendment: requestAmendment }),
+        body: JSON.stringify({ reason: reason || undefined, expected_version: assessment.current_version, request_amendment: requestAmendment, open_approved_amendment: openApprovedAmendment }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to open a correction.");
@@ -281,7 +282,11 @@ export default function OcularReportControls({
             {reportLocked ? "Open" : "Preview saved draft"} {audience} PDF
           </a>
         ))}
-        {assessment.report_status === "issued" && assessment.current_version && (
+        {amendmentDraft && <p className="text-sm">Save and preview the amendment, then sign it in the clinical record.</p>}
+        {amendmentDraft && <a href={`${getOcularAssessmentPdfUrl(encounterId)}?report_format=patient`}
+          target="_blank" rel="noreferrer" className="rounded border px-4 py-2 font-semibold">Open current issued patient PDF</a>}
+        {assessment.amendment_candidate && <p className="text-sm">Signed amendment awaiting independent review.</p>}
+        {assessment.report_status === "issued" && assessment.current_version && !assessment.amendment_request && (
           <button type="button" disabled={saving} onClick={() => setEditingCorrection(true)}
             className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">
             Open correction
@@ -300,6 +305,8 @@ export default function OcularReportControls({
               className="rounded border px-3 py-1 disabled:opacity-50">Open correction draft</button>
             <button type="button" disabled={saving || !correctionReason.trim()} onClick={() => void openCorrection(true)}
               className="rounded border px-3 py-1 disabled:opacity-50">Request formal amendment</button>
+            <button type="button" disabled={saving} onClick={() => void openCorrection(false, true)}
+              className="rounded border px-3 py-1 disabled:opacity-50">Open approved amendment</button>
             <button type="button" disabled={saving} onClick={() => setEditingCorrection(false)}
               className="rounded border px-3 py-1">Cancel</button>
           </div>

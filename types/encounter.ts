@@ -138,6 +138,8 @@ export type OcularDiagnosticAssessment = {
   ops_review_note?: string;
   issued_at?: string | null;
   current_version?: number | null;
+  amendment_request?: number | null;
+  amendment_candidate?: number | null;
   updated_at?: string;
 };
 

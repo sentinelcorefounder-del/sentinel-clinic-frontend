@@ -74,7 +74,9 @@ export default function OcularAssessmentForm({
       });
       acknowledge(patch);
       onSaved(saved);
-      setMessage(markComplete ? "Ocular assessment completed." : "Ocular assessment saved.");
+      setMessage(markComplete && saved.amendment_candidate
+        ? "Replacement signed and awaiting independent review."
+        : markComplete ? "Ocular assessment completed." : "Ocular assessment saved.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save assessment.");
     } finally {
@@ -243,7 +245,8 @@ export default function OcularAssessmentForm({
         <button type="button" disabled={saving || conflicts.length > 0} onClick={() => save(true)} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
           Complete ocular assessment
         </button>
-        {initial && ["draft", "returned_to_clinic"].includes(initial.report_status ?? "") && (
+        {initial && (["draft", "returned_to_clinic"].includes(initial.report_status ?? "")
+          || (initial.amendment_request && !initial.amendment_candidate)) && (
           <a href={`${getOcularAssessmentPdfUrl(encounterId)}?preview=1&report_format=clinician`}
             target="_blank" rel="noreferrer" className="self-center text-sm text-blue-700 underline">
             Preview saved clinician draft before signing
