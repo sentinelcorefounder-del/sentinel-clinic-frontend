@@ -9,13 +9,13 @@ type UrgentReferral = {
 };
 type Delivery = { id: number; encounter__encounter_id: string; encounter__encounter_date: string; clinic__name: string; pathway: string; email_failed: boolean };
 type Pagination = { page: number; pages: number; count: number };
-type Filters = Partial<Record<"search" | "from_date" | "to_date" | "referral_page" | "delivery_page", string>>;
+type Filters = Partial<Record<"search" | "from_date" | "to_date" | "appointment_before" | "referral_page" | "delivery_page", string>>;
 const reportLink = (encounter: string) => `/ops/reports?status=all&search=${encodeURIComponent(encounter)}`;
 
 export default async function ClinicalExceptionsPage({ searchParams }: { searchParams: Promise<Filters> }) {
   const filters = await searchParams;
   const query = new URLSearchParams();
-  for (const key of ["search", "from_date", "to_date", "referral_page", "delivery_page"] as const) {
+  for (const key of ["search", "from_date", "to_date", "appointment_before", "referral_page", "delivery_page"] as const) {
     if (filters[key]) query.set(key, filters[key]);
   }
   const data: {
@@ -28,6 +28,7 @@ export default async function ClinicalExceptionsPage({ searchParams }: { searchP
     <form className="flex flex-wrap items-end gap-3 rounded border bg-white p-4" action="/ops/clinical-exceptions">
       <label>Assessment from <input type="date" name="from_date" defaultValue={filters.from_date} className="block rounded border p-2" /></label>
       <label>Assessment to <input type="date" name="to_date" defaultValue={filters.to_date} className="block rounded border p-2" /></label>
+      <label>Referral booked before <input type="date" name="appointment_before" defaultValue={filters.appointment_before} className="block rounded border p-2" /></label>
       <label>Clinic or reference <input name="search" defaultValue={filters.search} maxLength={120} className="block rounded border p-2" /></label>
       <button className="rounded bg-slate-900 px-4 py-2 text-white">Filter</button>
       <Link className="px-2 py-2 underline" href="/ops/clinical-exceptions">Clear</Link>
@@ -44,7 +45,7 @@ export default async function ClinicalExceptionsPage({ searchParams }: { searchP
             Reports for {item.encounter__encounter_id}
           </Link>
         </li>)}
-      </ul> : <p>No outstanding urgent onward referrals.</p>}
+      </ul> : <p>{filters.appointment_before ? "No dated urgent referrals awaiting attendance before the chosen date." : "No outstanding urgent onward referrals."}</p>}
       <QueuePagination pagination={data.referral_pagination} param="referral_page" anchor="urgent-onward" query={query} />
     </section>
     <section id="secure-delivery" className="space-y-3">
