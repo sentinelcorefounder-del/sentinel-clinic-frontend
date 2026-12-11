@@ -64,8 +64,8 @@ export const makeOnwardReferralAvailable = (uuid: string, version: number, scope
 export const onwardDocumentUrl = (path: string) => `${API_BASE}${path}`;
 export const onwardPreviewUrl = (uuid: string, scope?: AssistedReferralScope) => `${scopedRoot(scope)}/${uuid}/preview/`;
 
-export type OnwardFollowUp = { stage: string; recorded_at: string; note?: string };
-export function onwardFollowUp(uuid: string, version: number, update?: { stage: string; note: string }, scope?: AssistedReferralScope) {
+export type OnwardFollowUp = { stage: string; recorded_at: string; note?: string; appointment_date?: string };
+export function onwardFollowUp(uuid: string, version: number, update?: { stage: string; note: string; appointment_date?: string }, scope?: AssistedReferralScope) {
   return request<OnwardFollowUp[]>(`/${uuid}/versions/${version}/follow-up/`, update && {
     method: "POST", body: JSON.stringify(update),
   }, scope);

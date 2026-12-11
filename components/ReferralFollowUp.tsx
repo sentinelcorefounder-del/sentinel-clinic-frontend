@@ -10,6 +10,7 @@ export default function ReferralFollowUp({ uuid, version, canUpdate, recipient =
 }) {
   const [history, setHistory] = useState<OnwardFollowUp[] | null>(null);
   const [note, setNote] = useState("");
+  const [appointmentDate, setAppointmentDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -22,8 +23,11 @@ export default function ReferralFollowUp({ uuid, version, canUpdate, recipient =
     setBusy(true);
     setError("");
     try {
-      setHistory(await onwardFollowUp(uuid, version, { stage, note: note.trim() }, scope));
+      setHistory(await onwardFollowUp(uuid, version, {
+        stage, note: note.trim(), ...(stage === "booked" && { appointment_date: appointmentDate }),
+      }, scope));
       setNote("");
+      setAppointmentDate("");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not update follow-up.");
     } finally {
@@ -35,13 +39,17 @@ export default function ReferralFollowUp({ uuid, version, canUpdate, recipient =
     <h4 className="font-semibold">Referral follow-up</h4>
     {history?.length ? <ol className="text-sm">{history.map((entry) => <li key={entry.stage}>
       <span className="capitalize">{entry.stage.replaceAll("_", " ")}</span> · {new Date(entry.recorded_at).toLocaleString()}
+      {entry.appointment_date && <p className="ml-3 text-slate-700">Appointment date {entry.appointment_date}</p>}
       {entry.note && <p className="ml-3 text-slate-700">{entry.note}</p>}
     </li>)}</ol> : history && <p className="text-sm">No follow-up recorded.</p>}
     {next && canUpdate && (!recipient || !requiresNote) && <div className="space-y-2">
+      {next === "booked" && <label className="block text-sm">Appointment date
+        <input type="date" className="ml-2 rounded border p-1" value={appointmentDate} onChange={(event) => setAppointmentDate(event.target.value)} />
+      </label>}
       {requiresNote && <label className="block text-sm">{next === "closed" ? "Closure reason" : "Outcome"}
         <input className="ml-2 rounded border p-1" maxLength={255} value={note} onChange={(event) => setNote(event.target.value)} />
       </label>}
-      <button type="button" className="rounded border px-3 py-1" disabled={busy || (requiresNote && !note.trim())}
+      <button type="button" className="rounded border px-3 py-1" disabled={busy || (requiresNote && !note.trim()) || (next === "booked" && !appointmentDate)}
         onClick={() => void record(next)}>Record {next.replaceAll("_", " ")}</button>
     </div>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

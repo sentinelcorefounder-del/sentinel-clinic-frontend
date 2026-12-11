@@ -5,6 +5,7 @@ type UrgentReferral = {
   referral_uuid: string; referral_reference: string; encounter__encounter_id: string;
   encounter__encounter_date: string;
   originating_clinic__name: string; current_version__urgency: string; lifecycle: string; follow_up: string | null;
+  appointment_date: string | null;
 };
 type Delivery = { id: number; encounter__encounter_id: string; encounter__encounter_date: string; clinic__name: string; pathway: string; email_failed: boolean };
 type Pagination = { page: number; pages: number; count: number };
@@ -38,6 +39,7 @@ export default async function ClinicalExceptionsPage({ searchParams }: { searchP
           <p className="font-semibold">{item.referral_reference}</p>
           <p className="text-sm">{item.originating_clinic__name} · {item.encounter__encounter_date} · <span className="capitalize">{item.current_version__urgency}</span>
             {" · "}{(item.follow_up || item.lifecycle).replaceAll("_", " ")}</p>
+          {item.appointment_date && <p className="text-sm">Appointment date {item.appointment_date}</p>}
           <Link className="text-sm underline" href={reportLink(item.encounter__encounter_id)}>
             Reports for {item.encounter__encounter_id}
           </Link>
