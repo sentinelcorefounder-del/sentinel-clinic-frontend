@@ -6,8 +6,8 @@ import { ensureCsrf } from "@/lib/auth";
 const endpoint = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/organizations/me/assistance-grants/`;
 type Branch = { id: number; name: string };
 type Grant = { id: number; branch: string; grantee: string; purpose: string; expires_at: string; revoked_at: string | null;
-  can_draft_reports: boolean; can_sign_reports: boolean; can_deliver_reports: boolean };
-const emptyGrant = { branch: "", grantee: "", purpose: "", expires: "", draftReports: false, signReports: false, deliverReports: false };
+  can_draft_reports: boolean; can_sign_reports: boolean; can_deliver_reports: boolean; can_refer_patients: boolean };
+const emptyGrant = { branch: "", grantee: "", purpose: "", expires: "", draftReports: false, signReports: false, deliverReports: false, referPatients: false };
 
 async function loadGrants(): Promise<{ branches: Branch[]; grants: Grant[] }> {
   const response = await fetch(endpoint, { credentials: "include", cache: "no-store" });
@@ -43,6 +43,7 @@ export default function ClinicAssistanceGrants() {
           expires_at: new Date(form.expires).toISOString(),
           can_draft_reports: form.draftReports, can_sign_reports: form.signReports,
           can_deliver_reports: form.deliverReports,
+          can_refer_patients: form.referPatients,
         }) : undefined,
       });
       if (!response.ok) {
@@ -86,6 +87,8 @@ export default function ClinicAssistanceGrants() {
         onChange={(event) => setForm({ ...form, signReports: event.target.checked })} /> Sign and finalize reports</label>
       <label className="flex gap-2"><input type="checkbox" checked={form.deliverReports}
         onChange={(event) => setForm({ ...form, deliverReports: event.target.checked })} /> Send issued patient reports securely</label>
+      <label className="flex gap-2"><input type="checkbox" checked={form.referPatients}
+        onChange={(event) => setForm({ ...form, referPatients: event.target.checked })} /> Manage onward referrals as the responsible clinician</label>
       <button disabled={busy} className="justify-self-start rounded bg-slate-950 px-3 py-2 text-white">Grant access</button>
     </form>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -95,7 +98,7 @@ export default function ClinicAssistanceGrants() {
         <p className="font-medium">{grant.grantee} · {grant.branch}</p>
         <p className="text-sm">{grant.purpose} · {grant.revoked_at ? "Revoked" : `Expires ${expiry.toLocaleString()}`}</p>
         <p className="text-sm">{grant.can_sign_reports ? "Report drafting and signing" : grant.can_draft_reports ? "Report drafting" : "Assessment review"}
-          {grant.can_deliver_reports ? " · Secure patient report sending" : ""}</p>
+          {grant.can_deliver_reports ? " · Secure patient report sending" : ""}{grant.can_refer_patients ? " · Onward referral" : ""}</p>
         {!grant.revoked_at && expiry.getTime() > Date.now() && <button type="button" disabled={busy}
           onClick={() => void save("DELETE", grant.id)} className="text-sm underline">Revoke access</button>}
       </li>;

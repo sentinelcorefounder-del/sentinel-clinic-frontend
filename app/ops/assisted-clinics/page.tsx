@@ -4,13 +4,14 @@ import EyeHealthScreeningReportForm from "@/components/EyeHealthScreeningReportF
 import { AssistedOcularReportControls } from "@/components/OcularReportControls";
 import ReportForm from "@/components/ReportForm";
 import SecurePatientAccess from "@/components/SecurePatientAccess";
+import OnwardReferralManager from "@/components/OnwardReferralManager";
 import { assistedDiabeticPath, assistedOcularPath } from "@/lib/api";
 import type { ImageUpload } from "@/types/upload";
 import type { FindingsCatalogue, OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
 import type { StructuredReport } from "@/types/report";
 
 type Grant = { id: number; clinic: string; branch: string; purpose: string; expires_at: string;
-  can_draft_reports: boolean; can_sign_reports: boolean; can_deliver_reports: boolean };
+  can_draft_reports: boolean; can_sign_reports: boolean; can_deliver_reports: boolean; can_refer_patients: boolean };
 type Encounter = { id: number; encounter_id: string; encounter_date: string; programme: string; screening_status: string };
 type Measurements = { unaided: string; corrected: string; method: string; iop_before: string; iop_after: string };
 type EncounterDetail = {
@@ -53,7 +54,8 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
           <h1 className="text-xl font-bold">Assisted clinic workspace</h1>
           <p>{workspace.grant.clinic} · {workspace.grant.branch} · {workspace.grant.can_sign_reports
             ? "Drafting and signing" : workspace.grant.can_draft_reports ? "Drafting" : "Assessment review"}
-            {workspace.grant.can_deliver_reports ? " · Secure patient report sending" : ""}</p>
+            {workspace.grant.can_deliver_reports ? " · Secure patient report sending" : ""}
+            {workspace.grant.can_refer_patients ? " · Onward referral" : ""}</p>
           <p className="text-sm">{workspace.grant.purpose}</p>
         </header>
         {workspace.encounter ? <>
@@ -81,8 +83,10 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
             encounterId={workspace.encounter.id} uploads={workspace.encounter.uploads || []}
             investigations={workspace.encounter.investigations || []} combined={false}
             canEdit={workspace.grant.can_draft_reports} canSign={workspace.grant.can_sign_reports} />}
+          {workspace.grant.can_refer_patients && <OnwardReferralManager assistedGrantId={workspace.grant.id}
+            encounterId={workspace.encounter.id} encounterReference={workspace.encounter.reference} user={null} />}
           {workspace.encounter.includes_targeted && workspace.encounter.includes_diabetic && <a className="underline"
-            href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api${endpoint}${workspace.grant.id}/encounters/${workspace.encounter.id}/combined/pdf/?report_format=clinician`}
+            href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}${endpoint}${workspace.grant.id}/encounters/${workspace.encounter.id}/combined/pdf/?report_format=clinician`}
             target="_blank" rel="noreferrer">Open released combined clinician PDF</a>}
           {workspace.encounter.includes_ocular && <AssistedOcularReportControls
             key={`ocular:${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}

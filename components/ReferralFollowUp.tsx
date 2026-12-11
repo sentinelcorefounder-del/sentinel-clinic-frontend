@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onwardFollowUp, type OnwardFollowUp } from "@/lib/onward-referrals-api";
+import { onwardFollowUp, type AssistedReferralScope, type OnwardFollowUp } from "@/lib/onward-referrals-api";
 
 const followUpStages = ["acknowledged", "booked", "attended", "outcome_recorded", "closed"];
 
-export default function ReferralFollowUp({ uuid, version, canUpdate, recipient = false }: {
-  uuid: string; version: number; canUpdate: boolean; recipient?: boolean;
+export default function ReferralFollowUp({ uuid, version, canUpdate, recipient = false, scope }: {
+  uuid: string; version: number; canUpdate: boolean; recipient?: boolean; scope?: AssistedReferralScope;
 }) {
   const [history, setHistory] = useState<OnwardFollowUp[] | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    onwardFollowUp(uuid, version).then(setHistory).catch(() => setError("Could not load referral follow-up."));
-  }, [uuid, version]);
+    onwardFollowUp(uuid, version, undefined, scope).then(setHistory).catch(() => setError("Could not load referral follow-up."));
+  }, [uuid, version, scope]);
   const next = history && followUpStages[history.length];
   const requiresNote = next === "outcome_recorded" || next === "closed";
 
@@ -22,7 +22,7 @@ export default function ReferralFollowUp({ uuid, version, canUpdate, recipient =
     setBusy(true);
     setError("");
     try {
-      setHistory(await onwardFollowUp(uuid, version, { stage, note: note.trim() }));
+      setHistory(await onwardFollowUp(uuid, version, { stage, note: note.trim() }, scope));
       setNote("");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not update follow-up.");
