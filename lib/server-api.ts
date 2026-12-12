@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_URL = process.env.SENTINEL_REHEARSAL_API_ORIGIN ||
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export async function serverFetch(path: string) {
   const cookieStore = await cookies();
