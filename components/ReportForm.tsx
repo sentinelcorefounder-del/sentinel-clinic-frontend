@@ -262,6 +262,7 @@ export default function ReportForm({
       setMessage("");
       const payload = {
         ...formData,
+        recall_months: formData.recall_months === "" ? null : Number(formData.recall_months),
 
         dr_grade:
           formData.right_dr_grade ||
