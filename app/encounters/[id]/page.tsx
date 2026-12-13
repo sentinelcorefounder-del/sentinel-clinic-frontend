@@ -36,6 +36,7 @@ import ClinicalReportWorkspace from "@/components/ClinicalReportWorkspace";
 import OcularInvestigationsAIReview from "@/components/OcularInvestigationsAIReview";
 import RemidioMobileTransfer from "@/components/RemidioMobileTransfer";
 import OnwardReferralManager from "@/components/OnwardReferralManager";
+import { resolveApiAssetUrl as resolveFileUrl } from "@/lib/api-asset-url";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -64,11 +65,6 @@ function displayProvider(provider?: string | null) {
   if (provider === "openai") return "OpenAI";
   if (provider === "hybrid") return "Hybrid AI";
   return "Sentinel AI";
-}
-
-function resolveFileUrl(fileUrl?: string | null) {
-  if (!fileUrl) return "";
-  return fileUrl.startsWith("http") ? fileUrl : `${API_BASE_URL}${fileUrl}`;
 }
 
 type EncounterSectionProps = {

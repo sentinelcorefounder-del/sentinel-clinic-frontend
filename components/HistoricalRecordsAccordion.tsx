@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import ReportFormatMenu from "@/components/ReportFormatMenu";
+import { resolveApiAssetUrl } from "@/lib/api-asset-url";
 
 type HistoricalReport = {
   id: number;
@@ -171,7 +172,7 @@ export default function HistoricalRecordsAccordion({ reports = [], images = [] }
                       {group.images.map((image) => (
                         <article key={image.id} className="overflow-hidden rounded-xl border bg-white">
                           <img
-                            src={image.image_file}
+                            src={resolveApiAssetUrl(image.image_file)}
                             alt={`${image.eye_laterality || "Retinal"} image`}
                             className="h-56 w-full bg-slate-950/5 object-contain"
                           />

@@ -18,6 +18,7 @@ import {
 } from "@/lib/api";
 import type { ImageUpload } from "@/types/upload";
 import PatientTimeline from "@/components/PatientTimeline";
+import { resolveApiAssetUrl as resolveFileUrl } from "@/lib/api-asset-url";
 import ReportFormatMenu from "@/components/ReportFormatMenu";
 import type { PatientTimelineEvent } from "@/lib/api";
 import type {
@@ -72,9 +73,6 @@ type Consent = {
   consent_date: string;
 };
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
 function formatDate(value?: string) {
   if (!value) return "-";
   const date = new Date(value);
@@ -85,11 +83,6 @@ function formatDate(value?: string) {
 function pretty(value?: string | null) {
   if (!value) return "-";
   return value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function resolveFileUrl(fileUrl?: string | null) {
-  if (!fileUrl) return "";
-  return fileUrl.startsWith("http") ? fileUrl : `${API_BASE_URL}${fileUrl}`;
 }
 
 export default function PatientDetailPage() {
