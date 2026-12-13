@@ -28,7 +28,7 @@ export default function OnwardReferralManager({ encounterId, encounterReference,
   const [referral, setReferral] = useState<OnwardReferral | null>(null);
   const [hospitals, setHospitals] = useState<RegisteredHospital[]>([]);
   const [draft, setDraft] = useState(emptyDraft);
-  const [sources, setSources] = useState<Array<"ocular" | "retinal">>([]);
+  const [sources, setSources] = useState<Array<"ocular" | "retinal" | "targeted">>([]);
   const [route, setRoute] = useState<OnwardReferral["route"]>("clinic_download");
   const [credentials, setCredentials] = useState({ clinician_name: "", professional_role: "", registration_number: "", reason: "" });
   const [message, setMessage] = useState("");

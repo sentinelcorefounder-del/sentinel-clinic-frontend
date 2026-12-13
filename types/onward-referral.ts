@@ -46,7 +46,7 @@ export type OnwardReferral = {
   clinic_name: string;
   branch_name: string;
   inbound_referral_reference: string;
-  clinical_sources: Array<"ocular" | "retinal">;
+  clinical_sources: Array<"ocular" | "retinal" | "targeted">;
   route: "originating_hospital" | "registered_hospital" | "clinic_download";
   lifecycle: "draft" | "finalized" | "superseded" | "voided";
   responsibility?: OnwardResponsibility | null;
@@ -60,7 +60,7 @@ export type OnwardReferral = {
 export type OnwardEligibility = {
   eligible: boolean;
   encounter_completed: boolean;
-  eligible_sources: Array<"ocular" | "retinal">;
+  eligible_sources: Array<"ocular" | "retinal" | "targeted">;
   responsibility: OnwardResponsibility | null;
   capabilities: OnwardCapabilities;
 };
