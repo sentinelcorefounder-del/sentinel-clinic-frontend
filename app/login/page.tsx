@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { login, getMe } from "@/lib/auth";
+import { canAccessCoreOps, canAccessInternalFinance } from "@/lib/ops-portal";
+import { login, getMe, type CurrentUser } from "@/lib/auth";
 
-function getPortalRedirect(user: any) {
+function getPortalRedirect(user: CurrentUser) {
   const roles = user.roles || [];
 
-  if (user.is_superuser || roles.includes("ops_admin") || roles.includes("sentinel_ops")) {
+  if (canAccessCoreOps(user)) {
     return "/ops/dashboard";
+  }
+
+  if (canAccessInternalFinance(user)) {
+    return "/ops/finance";
   }
 
   if (roles.includes("hospital_admin")) {
@@ -56,7 +61,7 @@ function LoginPageContent() {
         throw new Error("Login succeeded but no active session was found.");
       }
 
-      if (next) {
+      if (next && !(next === "/finance" && canAccessInternalFinance(me))) {
         window.location.href = next;
         return;
       }

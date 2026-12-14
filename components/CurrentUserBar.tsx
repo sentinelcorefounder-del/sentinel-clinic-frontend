@@ -8,19 +8,10 @@ import {
   getMe,
   type CurrentUser,
 } from "@/lib/auth";
+import { canAccessCoreOps, canAccessInternalFinance } from "@/lib/ops-portal";
 import LogoutButton from "@/components/LogoutButton";
 import OpsNotificationBell from "@/components/OpsNotificationBell";
 import PartnerNotificationBell from "@/components/PartnerNotificationBell";
-
-function canAccessOps(user: CurrentUser | null) {
-  if (!user) return false;
-
-  return (
-    user.is_superuser ||
-    user.roles?.includes("ops_admin") ||
-    user.roles?.includes("sentinel_ops")
-  );
-}
 
 function getMode(pathname: string): "ops" | "hospital" | "clinic" {
   if (pathname.startsWith("/ops")) return "ops";
@@ -109,7 +100,7 @@ function OpsNav() {
 }
 
 function ClinicNav({ user }: { user: CurrentUser }) {
-  const isOps = canAccessOps(user);
+  const isOps = canAccessCoreOps(user);
 
   return (
     <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-800">
@@ -148,12 +139,12 @@ function ClinicNav({ user }: { user: CurrentUser }) {
         </Link>
       ) : null}
 
-      {isOps ? (
+      {isOps || canAccessInternalFinance(user) ? (
         <Link
-          href="/ops/dashboard"
+          href={isOps ? "/ops/dashboard" : "/ops/finance"}
           className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
         >
-          Back to Ops
+          Back to Sentinel Ops
         </Link>
       ) : null}
     </nav>
@@ -198,7 +189,13 @@ function Navigation({
   user: CurrentUser;
   mode: "ops" | "hospital" | "clinic";
 }) {
-  if (mode === "ops") return <OpsNav />;
+  if (mode === "ops") {
+    if (canAccessCoreOps(user)) return <OpsNav />;
+    if (canAccessInternalFinance(user)) {
+      return <Link href="/ops/finance" className="text-sm font-medium hover:underline">Finance</Link>;
+    }
+    return null;
+  }
   if (mode === "hospital") return <HospitalNav />;
   return <ClinicNav user={user} />;
 }
@@ -229,7 +226,7 @@ export default function CurrentUserBar() {
   }, [isPatientReport]);
 
   if (isPatientReport) return null;
-  const isOps = canAccessOps(user);
+  const isOps = canAccessCoreOps(user);
   return (
     <header className="w-full border-b border-slate-200 bg-white shadow-sm">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-3">

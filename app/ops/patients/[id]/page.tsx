@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { serverFetch } from "@/lib/server-api";
+import { resolveApiAssetUrl } from "@/lib/api-asset-url";
 import PatientTimeline from "@/components/PatientTimeline";
 
 export default async function OpsPatientDetailPage({
@@ -108,7 +109,7 @@ export default async function OpsPatientDetailPage({
             r.report_status,
             r.urgency_outcome,
             r.review_date,
-            r.report_pdf_url ? (<a key={r.id} href={r.report_pdf_url} target="_blank" className="text-blue-600 underline">View PDF</a>) : "-",
+            r.report_pdf_url ? (<a key={r.id} href={resolveApiAssetUrl(r.report_pdf_url)} target="_blank" rel="noopener" className="text-blue-600 underline">View PDF</a>) : "-",
           ])}
         />
       </Section>

@@ -1,21 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { serverFetch } from "@/lib/server-api";
+import { canAccessCoreOps, canAccessInternalFinance } from "@/lib/ops-portal";
 import OpsGlobalSearch from "@/components/OpsGlobalSearch";
-
-type OpsUser = {
-  is_superuser?: boolean;
-  roles?: string[];
-  organization?: { organization_type?: string } | null;
-};
-
-function canAccessOps(user: OpsUser | null) {
-  const roles = user?.roles || [];
-  return user?.is_superuser || [
-    "ops_admin", "sentinel_ops", "finance_viewer", "finance_operator",
-    "finance_approver", "finance_admin", "finance_tester",
-  ].some((role) => roles.includes(role));
-}
 
 const navSections = [
   {
@@ -71,11 +58,11 @@ const navSections = [
 export default async function OpsLayout({ children }: { children: React.ReactNode }) {
   let user = null;
   try { user = await serverFetch("/api/auth/me/"); } catch { redirect("/login"); }
-  if (!canAccessOps(user)) redirect("/");
+  const isCoreOps = canAccessCoreOps(user);
+  if (!isCoreOps && !canAccessInternalFinance(user)) redirect("/");
   const roles = user?.roles || [];
-  const canAccessInternalFinance = user?.is_internal_sentinel_staff === true &&
+  const canManageFinanceSessions = user?.is_internal_sentinel_staff === true &&
     roles.includes("finance_admin");
-  const isCoreOps = user?.is_superuser || roles.includes("ops_admin") || roles.includes("sentinel_ops");
   const roleSections = isCoreOps
     ? navSections
     : navSections.filter((section) => section.title === "Organisations & Finance").map((section) => ({
@@ -85,7 +72,7 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
   const visibleSections = roleSections.map((section) => ({
     ...section,
     links: section.links.filter(([, href]) =>
-      href !== "/ops/finance/internal/sessions" || canAccessInternalFinance
+      href !== "/ops/finance/internal/sessions" || canManageFinanceSessions
     ),
   }));
 
@@ -111,7 +98,7 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
           </nav>
         </aside>
         <div className="min-w-0 flex-1">
-          <OpsGlobalSearch />
+          {isCoreOps ? <OpsGlobalSearch /> : null}
           <main className="p-8">{children}</main>
         </div>
       </div>
