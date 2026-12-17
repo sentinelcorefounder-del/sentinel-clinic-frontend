@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AssistedAssessmentEvidence, { type EvidencePhoto, type OcularFinding } from "@/components/AssistedAssessmentEvidence";
 import { serverFetch } from "@/lib/server-api";
 import EyeHealthScreeningReportForm from "@/components/EyeHealthScreeningReportForm";
 import { AssistedOcularReportControls } from "@/components/OcularReportControls";
@@ -6,7 +7,6 @@ import ReportForm from "@/components/ReportForm";
 import SecurePatientAccess from "@/components/SecurePatientAccess";
 import OnwardReferralManager from "@/components/OnwardReferralManager";
 import { assistedDiabeticPath, assistedOcularPath } from "@/lib/api";
-import type { ImageUpload } from "@/types/upload";
 import type { FindingsCatalogue, OcularDiagnosticAssessment, OcularInvestigation } from "@/types/encounter";
 import type { StructuredReport } from "@/types/report";
 
@@ -24,7 +24,8 @@ type EncounterDetail = {
   patient_id: number;
   workflow_route: "clinic_managed" | "sentinel_managed";
   diabetic_findings_catalogue: FindingsCatalogue | null;
-  uploads?: Pick<ImageUpload, "id" | "image_type" | "eye_laterality">[];
+  uploads?: EvidencePhoto[];
+  ocular_ai_findings?: OcularFinding[];
   investigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality" | "test_type" | "original_filename">[];
   patient_delivery_options?: { pathway: string; versions: Record<string, number> }[];
 };
@@ -47,7 +48,7 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
     const diabetic: StructuredReport[] | null = workspace?.encounter?.includes_diabetic
       ? await serverFetch("/api" + assistedDiabeticPath({ grantId: workspace.grant.id, encounterId: workspace.encounter.id })).catch(() => null)
       : null;
-    return <main className="space-y-4">
+    return <main className="min-w-0 space-y-4 max-lg:[&_fieldset]:min-w-0 max-lg:[&_select]:max-w-full">
       <Link href="/ops/assisted-clinics" className="underline">Exit assisted workspace</Link>
       {workspace ? <>
         <header className="rounded border border-amber-300 bg-amber-50 p-4">
@@ -61,6 +62,9 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
         {workspace.encounter ? <>
           <Link href={`/ops/assisted-clinics?grant=${workspace.grant.id}`} className="underline" prefetch={false}>Back to assessments</Link>
           <EncounterMeasurements encounter={workspace.encounter} />
+          <AssistedAssessmentEvidence root={`${endpoint}${workspace.grant.id}/encounters/${workspace.encounter.id}/evidence`}
+            photos={workspace.encounter.uploads || []} investigations={workspace.encounter.investigations || []}
+            ocularFindings={workspace.encounter.ocular_ai_findings || []} />
           {workspace.encounter.patient_delivery_options?.map(option => <section key={option.pathway} className="rounded border bg-white p-4">
             <h2 className="font-semibold capitalize">{option.pathway} patient report</h2>
             <SecurePatientAccess encounterId={workspace.encounter!.id} assistedGrantId={workspace.grant.id}
@@ -81,7 +85,7 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
           {workspace.encounter.includes_targeted && <EyeHealthScreeningReportForm
             key={`${workspace.grant.id}:${workspace.encounter.id}`} assistedGrantId={workspace.grant.id}
             encounterId={workspace.encounter.id} uploads={workspace.encounter.uploads || []}
-            investigations={workspace.encounter.investigations || []} combined={false}
+            investigations={workspace.encounter.investigations || []} combined={workspace.encounter.includes_diabetic}
             canEdit={workspace.grant.can_draft_reports} canSign={workspace.grant.can_sign_reports} />}
           {workspace.grant.can_refer_patients && <OnwardReferralManager assistedGrantId={workspace.grant.id}
             encounterId={workspace.encounter.id} encounterReference={workspace.encounter.reference} user={null} />}

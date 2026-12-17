@@ -43,9 +43,15 @@ type Props = {
   ocularInvestigations?: Pick<OcularInvestigation, "id" | "investigation_type" | "laterality">[];
 };
 
-const CLINICAL_REPORT_ROLES = ["optometrist", "reviewer"];
+const CLINICAL_REPORT_ROLES = ["optometrist", "reviewer", "clinic_owner_optometrist"];
 
 const VA_OPTIONS = ["", "6/4", "6/5", "6/6", "6/7.5", "6/9", "6/12", "6/15", "6/18", "6/24", "6/36", "6/60", "CF", "HM", "PL", "NPL"];
+function acuityOptions(recorded: string, current: string) {
+  return [...new Set([...VA_OPTIONS, recorded, current])].map((value) => ({
+    value, label: value || "Not Recorded",
+  }));
+}
+
 const DR_GRADE_OPTIONS = [
   { value: "", label: "Not Recorded" },
   { value: "R0", label: "R0 - No DR" },
@@ -451,8 +457,8 @@ export default function ReportForm({
 
         {programme !== "ocular_diagnostics" ? (
           <>
-            <EyeSection title="Left Eye" prefix="left" data={formData} onChange={handleChange} disabled={!isEditable} />
-            <EyeSection title="Right Eye" prefix="right" data={formData} onChange={handleChange} disabled={!isEditable} />
+            <EyeSection title="Left Eye" prefix="left" recordedUnaided={encounter?.left_unaided_va || ""} recordedCorrected={encounter?.left_corrected_pinhole_va || ""} data={formData} onChange={handleChange} disabled={!isEditable} />
+            <EyeSection title="Right Eye" prefix="right" recordedUnaided={encounter?.right_unaided_va || ""} recordedCorrected={encounter?.right_corrected_pinhole_va || ""} data={formData} onChange={handleChange} disabled={!isEditable} />
           </>
         ) : null}
 
@@ -742,6 +748,8 @@ function AttachmentChoice({ label, itemId, captionKey, selected, disabled, formD
 }
 
 type EyeSectionProps = {
+  recordedUnaided: string;
+  recordedCorrected: string;
   title: string;
   prefix: "left" | "right";
   data: ReportFormData;
@@ -749,13 +757,13 @@ type EyeSectionProps = {
   disabled: boolean;
 };
 
-function EyeSection({ title, prefix, data, onChange, disabled }: EyeSectionProps) {
+function EyeSection({ title, prefix, recordedUnaided, recordedCorrected, data, onChange, disabled }: EyeSectionProps) {
   return (
     <div className="rounded-lg border bg-slate-50 p-4">
       <h3 className="mb-3 font-semibold">{title}</h3>
       <div className="grid gap-3 md:grid-cols-2">
-        <SelectField label="Unaided VA" name={`${prefix}_unaided_va`} value={data[`${prefix}_unaided_va`]} onChange={onChange} options={VA_OPTIONS.map((v) => ({ value: v, label: v || "Not Recorded" }))} disabled={disabled} />
-        <SelectField label="Corrected / Pinhole VA" name={`${prefix}_corrected_va`} value={data[`${prefix}_corrected_va`]} onChange={onChange} options={VA_OPTIONS.map((v) => ({ value: v, label: v || "Not Recorded" }))} disabled={disabled} />
+        <SelectField label="Unaided VA" name={`${prefix}_unaided_va`} value={data[`${prefix}_unaided_va`]} onChange={onChange} options={acuityOptions(recordedUnaided, data[`${prefix}_unaided_va`])} disabled={disabled} />
+        <SelectField label="Corrected / Pinhole VA" name={`${prefix}_corrected_va`} value={data[`${prefix}_corrected_va`]} onChange={onChange} options={acuityOptions(recordedCorrected, data[`${prefix}_corrected_va`])} disabled={disabled} />
         <SelectField label="DR Grade" name={`${prefix}_dr_grade`} value={data[`${prefix}_dr_grade`]} onChange={onChange} options={DR_GRADE_OPTIONS} disabled={disabled} />
         <SelectField label="Maculopathy Grade" name={`${prefix}_maculopathy_grade`} value={data[`${prefix}_maculopathy_grade`]} onChange={onChange} options={MACULOPATHY_OPTIONS} disabled={disabled} />
       </div>
