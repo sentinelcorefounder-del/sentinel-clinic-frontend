@@ -111,7 +111,7 @@ export default async function AssistedClinicsPage({ searchParams }: { searchPara
     {grants.length ? <ul className="divide-y rounded border bg-white">{grants.map((grant) => <li key={grant.id} className="p-3">
       <Link prefetch={false} className="font-semibold underline" href={`/ops/assisted-clinics?grant=${grant.id}`}>{grant.clinic} · {grant.branch}</Link>
       <p className="text-sm">{grant.purpose}</p>
-    </li>)}</ul> : <p>No active clinic grants.</p>}
+    </li>)}</ul> : <p>No active clinic grants. An authorised administrator for the clinic branch can grant access to your existing Sentinel username from Staff &amp; Permissions. Once granted, return here to open the clinic workspace.</p>}
   </main>;
 }
 

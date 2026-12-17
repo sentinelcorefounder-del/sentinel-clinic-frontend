@@ -193,7 +193,7 @@ export default function OpsClinicDetailPage() {
   }
 
   return (
-    <main className="space-y-6">
+    <main className="sentinel-clinic-management min-w-0 space-y-6 break-words">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">
@@ -469,7 +469,7 @@ export default function OpsClinicDetailPage() {
               )
             }
             rows={4}
-            className="w-full rounded-xl border px-3 py-2"
+            className="min-w-0 w-full rounded-xl border px-3 py-2"
             placeholder="Commercial agreement, review arrangement, exceptions or onboarding notes"
           />
         </label>
@@ -593,7 +593,7 @@ function Select({
         onChange={(event) =>
           onChange(event.target.value)
         }
-        className="w-full rounded-xl border px-3 py-2"
+        className="min-w-0 w-full rounded-xl border px-3 py-2"
       >
         {options.map(([optionValue, optionLabel]) => (
           <option key={optionValue} value={optionValue}>
@@ -642,7 +642,7 @@ function Table({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="max-w-full overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-slate-100 text-left">
           <tr>

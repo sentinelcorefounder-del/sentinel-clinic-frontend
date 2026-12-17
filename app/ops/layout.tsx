@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { serverFetch } from "@/lib/server-api";
 import { canAccessCoreOps, canAccessInternalFinance } from "@/lib/ops-portal";
+import MobileNavigation from "@/components/MobileNavigation";
 import OpsGlobalSearch from "@/components/OpsGlobalSearch";
 
 const navSections = [
@@ -76,12 +77,8 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
     ),
   }));
 
-  return (
-    <div className="min-h-screen bg-slate-100">
-      <div className="flex">
-        <aside className="min-h-screen w-72 shrink-0 bg-slate-950 p-6 text-white">
-          <h2 className="mb-8 text-xl font-bold">Sentinel Ops</h2>
-          <nav className="space-y-6 text-sm">
+  const navigation = (
+          <nav aria-label="Ops sections" className="space-y-6 text-sm">
             {visibleSections.map((section) => (
               <section key={section.title}>
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{section.title}</p>
@@ -92,14 +89,26 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
                 </div>
               </section>
             ))}
+            {isCoreOps && <Link href="/remidio-import" className="block rounded-lg px-2 py-2 lg:hidden">Remidio Import</Link>}
             <div className="border-t border-slate-700 pt-5">
               <Link href="/dashboard" className="block rounded-lg px-2 py-1.5 text-blue-300 hover:bg-slate-800 hover:text-blue-200">Sentinel Clinic</Link>
             </div>
           </nav>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <div className="lg:flex">
+        <div className="bg-slate-950 px-4 py-3 text-white lg:hidden">
+          <MobileNavigation label="Ops menu">{navigation}</MobileNavigation>
+        </div>
+        <aside className="hidden min-h-screen lg:block w-72 shrink-0 bg-slate-950 p-6 text-white">
+          <h2 className="mb-8 text-xl font-bold">Sentinel Ops</h2>
+          {navigation}
         </aside>
         <div className="min-w-0 flex-1">
           {isCoreOps ? <OpsGlobalSearch /> : null}
-          <main className="p-8">{children}</main>
+          <main className="min-w-0 p-4 lg:p-8">{children}</main>
         </div>
       </div>
     </div>

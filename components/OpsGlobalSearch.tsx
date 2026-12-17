@@ -2,9 +2,9 @@ import Link from "next/link";
 
 export default function OpsGlobalSearch({ defaultValue = "" }: { defaultValue?: string }) {
   return (
-    <div className="border-b border-slate-200 bg-white px-8 py-4 shadow-sm">
+    <div className="border-b border-slate-200 bg-white px-4 py-4 lg:px-8 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <form action="/ops/search" method="get" className="flex min-w-[280px] flex-1 items-center gap-2">
+        <form action="/ops/search" method="get" className="flex min-w-0 basis-full lg:min-w-[280px] lg:flex-1 items-center gap-2">
           <label htmlFor="ops-global-search" className="sr-only">Global search</label>
           <input
             id="ops-global-search"

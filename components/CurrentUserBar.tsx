@@ -9,6 +9,7 @@ import {
   type CurrentUser,
 } from "@/lib/auth";
 import { canAccessCoreOps, canAccessInternalFinance } from "@/lib/ops-portal";
+import MobileNavigation from "@/components/MobileNavigation";
 import LogoutButton from "@/components/LogoutButton";
 import OpsNotificationBell from "@/components/OpsNotificationBell";
 import PartnerNotificationBell from "@/components/PartnerNotificationBell";
@@ -49,7 +50,7 @@ function BrandBlock({ mode }: { mode: "ops" | "hospital" | "clinic" }) {
 
 function OpsNav() {
   return (
-    <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-800">
+    <nav className="flex flex-col items-start gap-3 text-sm font-medium text-slate-800 lg:flex-row lg:flex-wrap lg:items-center lg:gap-5">
       <Link href="/ops/dashboard" className="hover:text-slate-950 hover:underline">
         Ops Dashboard
       </Link>
@@ -103,7 +104,7 @@ function ClinicNav({ user }: { user: CurrentUser }) {
   const isOps = canAccessCoreOps(user);
 
   return (
-    <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-800">
+    <nav className="flex flex-col items-start gap-3 text-sm font-medium text-slate-800 lg:flex-row lg:flex-wrap lg:items-center lg:gap-5">
       <Link href="/dashboard" className="hover:text-slate-950 hover:underline">
         Clinic Dashboard
       </Link>
@@ -153,7 +154,7 @@ function ClinicNav({ user }: { user: CurrentUser }) {
 
 function HospitalNav() {
   return (
-    <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-800">
+    <nav className="flex flex-col items-start gap-3 text-sm font-medium text-slate-800 lg:flex-row lg:flex-wrap lg:items-center lg:gap-5">
       <Link href="/hospital" className="hover:text-slate-950 hover:underline">
         Hospital Dashboard
       </Link>
@@ -229,13 +230,13 @@ export default function CurrentUserBar() {
   const isOps = canAccessCoreOps(user);
   return (
     <header className="w-full border-b border-slate-200 bg-white shadow-sm">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-3">
-        <div className="flex items-center gap-8">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 lg:flex-nowrap lg:gap-6 lg:px-6">
+        <div className="flex min-w-0 items-center gap-8">
           <BrandBlock mode={mode} />
-          {!loading && user ? <Navigation user={user} mode={mode} /> : null}
+          {!loading && user ? <div className="hidden lg:block"><Navigation user={user} mode={mode} /></div> : null}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 lg:gap-4">
           {!loading && isOps && mode === "ops" ? <OpsNotificationBell /> : null}
           {!loading && user && mode !== "ops" ? <PartnerNotificationBell /> : null}
 
@@ -250,7 +251,7 @@ export default function CurrentUserBar() {
 
           {!loading && user ? (
             <>
-              <div className="text-right">
+              <div className="hidden text-right lg:block">
                 <p className="text-sm font-semibold text-slate-950">
                   {user.username}
                 </p>
@@ -270,6 +271,13 @@ export default function CurrentUserBar() {
             </>
           ) : null}
         </div>
+        {!loading && user && mode !== "ops" ? (
+          <div className="w-full lg:hidden">
+            <MobileNavigation label={mode === "clinic" ? "Clinic menu" : "Hospital menu"}>
+              <Navigation user={user} mode={mode} />
+            </MobileNavigation>
+          </div>
+        ) : null}
       </div>
     </header>
   );
